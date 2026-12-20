@@ -9,6 +9,7 @@ from collections.abc import Callable
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.layouts import HBoxLayout
 from openpilot.system.ui.widgets.icon_widget import IconWidget
+from openpilot.selfdrive.ui.mici.widgets.external_drive_icon import ExternalDriveIcon
 from openpilot.system.ui.widgets.label import UnifiedLabel, gui_label
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, TextAlignment, TextAlignmentVertical
 from openpilot.selfdrive.ui.ui_state import ui_state, ChestnutState
@@ -153,6 +154,7 @@ class MiciHomeLayout(Widget):
       self._chestnut_failed_icon,
       self._body_icon,
       self._mic_icon,
+      ExternalDriveIcon(),
     ], spacing=18)
 
     self._openpilot_label = UnifiedLabel("openpilot", font_size=96, font_weight=FontWeight.DISPLAY, max_width=480, wrap_text=False)

@@ -9,6 +9,7 @@ from openpilot.common.time_helpers import system_time_valid
 from openpilot.selfdrive.ui.mici.layouts.settings.device.prime import PrimeScroller
 from openpilot.system.ui.widgets.scroller import NavRawScrollPanel, NavScroller
 from openpilot.selfdrive.ui.mici.widgets.info import InfoLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.device.external_drive import ExternalDriveCompact
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButton, BigToggle, BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationDialog
 from openpilot.selfdrive.ui.mici.onroad.cabin_camera_dialog import CabinCameraDialog
@@ -210,6 +211,7 @@ class DeviceLayoutMici(NavScroller):
       DeviceInfoLayoutMici(),
       self._pairing_button,
       self._metric_toggle,
+      ExternalDriveCompact().entry_button(),
       record_front,
       record_mic,
       review_training_guide_btn,
