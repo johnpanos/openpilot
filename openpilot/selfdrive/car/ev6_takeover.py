@@ -148,7 +148,6 @@ class Ev6Takeover:
     self.drain = drain
     self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING, clock=clock)
     self.ready_obs, self.cruise_obs = ready_observer(), cruise_observer()
-    self.ready_verified = False
     self.attached = False
     self.restore_done = False
     self.fault_ns: int | None = None
@@ -220,10 +219,10 @@ class Ev6Takeover:
     phase = self.owner.phase
     if phase is Phase.PENDING:
       ready, _reason = ready_from_0x035(self.ready_obs, self.cruise_obs, now, 0)
-      if ready is Ready.UNKNOWN and not self.ready_verified:
-        return  # no verified 0x035/0x175 pair yet: wait, with no ECU traffic and no terminal abort
-      if ready is not Ready.UNKNOWN:
-        self.ready_verified = True
+      if ready is Ready.UNKNOWN:
+        # Unverified this tick (a counter skip, or a slow tick while card starts): wait, with no ECU traffic.
+        # Only a fresh READY (terminal) or a fresh not-READY with cruise available reaches the owner.
+        return
       sources = controls_ready and self._sources_current(0, now)
       self.owner.attempt_takeover(now, park=CS.gearShifter == GearShifter.park, standstill=CS.standstill,
                                   brake_pressed=CS.brakePressed, acc_faulted=CS.accFaulted, ready=ready,

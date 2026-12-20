@@ -281,6 +281,22 @@ class TestOwnerLifecycle(unittest.TestCase):
     self.assertIs(rig.owner.owner.phase, Phase.PENDING)
     self.assertEqual(rig.uds.requests, [])
 
+  def test_transient_unknown_ready_waits_instead_of_aborting(self):
+    # On the car (2026-12-20 13:10) one unverified 0x035/0x175 tick after a verified one aborted the takeover for the
+    # whole drive. An unverified tick must wait with no ECU traffic; the next fresh not-READY tick takes over.
+    rig = Rig()
+    rig.tick(controls_ready=False)  # verified not-READY pair, still waiting for controls
+    self.assertIs(rig.owner.owner.phase, Phase.PENDING)
+    CS = SimpleNamespace(gearShifter=GearShifter.park, standstill=True, brakePressed=False, accFaulted=False)
+    rig.clock.now += 300 * MS  # a slow tick: the last 0x035 sample is now too old
+    rig.sm.refresh()
+    rig.owner.step([], CS, True)
+    self.assertIs(rig.owner.owner.phase, Phase.PENDING, rig.owner.owner.fault)
+    self.assertEqual(rig.uds.requests, [])
+    rig.tick()
+    self.assertIs(rig.owner.owner.phase, Phase.QUIET)
+    self.assertEqual(rig.uds.requests, [SESSION_EXTENDED, COMM_DISABLE])
+
   def test_ready_before_takeover_aborts_without_ecu_traffic(self):
     rig = Rig()
     rig.tick(ready_bit=True)
