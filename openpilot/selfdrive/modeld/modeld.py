@@ -44,6 +44,7 @@ from openpilot.selfdrive.modeld.parse_model_outputs import Parser
 from openpilot.selfdrive.modeld.fill_model_msg import fill_model_msg, fill_driving_model_data, fill_pose_msg, PublishState
 from openpilot.selfdrive.modeld.constants import ModelConstants, Plan
 from openpilot.selfdrive.modeld.helpers import MODELS_DIR, chestnut_present, chestnut_compiled, modeld_pkl_path, load_oob, wait_for_chestnut
+from openpilot import jetlink_adapter
 
 SEND_RAW_PRED = os.getenv('SEND_RAW_PRED')
 
@@ -244,8 +245,9 @@ class ModelState:
 def main(demo=False):
   cloudlog.warning("modeld init")
 
-  # a cable is a chestnut on its way, unless a USB host is on it
-  CHESTNUT = chestnut_compiled() and (chestnut_present() or (cable_connected() and not usb_host_connected()))
+  HOOKS = jetlink_adapter.hooks()
+  # a cable is a chestnut on its way, unless a USB host is on it, or Jetlink's link is on (a Jetson or iPhone looks like one)
+  CHESTNUT = chestnut_compiled() and (chestnut_present() or (cable_connected() and not usb_host_connected() and not jetlink_adapter.link_on()))
   if CHESTNUT:
     from tinygrad.runtime.ops_amd import AMDDevice
     AMDDevice.wait_timeout_ms = 3000
@@ -313,6 +315,10 @@ def main(demo=False):
   params.put_bool("ChestnutLoading", False)
   cloudlog.warning(f"models loaded in {time.monotonic() - st:.1f}s, modeld starting")
 
+  # before going realtime: the GPU thread it starts would inherit SCHED_FIFO 54 on core 7
+  if HOOKS.prepare(CHESTNUT):
+    # the joining model drives as small_model until the big model is ready
+    model = HOOKS.attach(model, small_model, vipc_client_main.width, vipc_client_main.height)
   config_realtime_process(7, 54)
 
   # messaging
@@ -416,6 +422,7 @@ def main(demo=False):
     run_count = run_count + 1
 
     frame_drop_ratio = frames_dropped / (1 + frames_dropped)
+    model.frame_drop_ratio = frame_drop_ratio   # before model.run()
 
     bufs = {name: buf_extra if 'big' in name else buf_main for name in model.vision_input_names}
     transforms = {name: model_transform_extra if 'big' in name else model_transform_main for name in model.vision_input_names}
@@ -448,6 +455,8 @@ def main(demo=False):
       model_output = None
     mt2 = time.perf_counter()
     model_execution_time = mt2 - mt1
+    if HOOKS.handed_over(model):                # after model.run(): a hand-back restarts the drop filter's warmup
+      run_count = 0
 
     if model_output is not None:
       modelv2_send = messaging.new_message('modelV2')
