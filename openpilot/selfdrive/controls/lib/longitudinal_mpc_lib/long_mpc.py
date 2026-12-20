@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import math
 import os
 import time
 import numpy as np
@@ -80,6 +81,17 @@ def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
     return 1.25
   else:
     raise NotImplementedError("Longitudinal personality not supported")
+
+def closer_stopped_gap_obstacle(obstacle, lead_xv, present: bool, closer_stopped_gap_m: float | None):
+  """EV6 Wind: stop closer than STOP_DISTANCE behind a present lead (the shift fades out by 5 m/s lead speed).
+
+  Only the cost obstacle moves; FCW uses the physical lead trajectory. None or a value outside (0, 2] returns the input.
+  """
+  if closer_stopped_gap_m is None or not present or not isinstance(closer_stopped_gap_m, (int, float)):
+    return obstacle
+  if not (math.isfinite(closer_stopped_gap_m) and 0.0 < closer_stopped_gap_m <= 2.0):
+    return obstacle
+  return obstacle + closer_stopped_gap_m * np.clip(1.0 - lead_xv[:, 1] / 5.0, 0.0, 1.0)
 
 def get_stopped_equivalence_factor(v_lead, brake=COMFORT_BRAKE):
   return (v_lead**2) / (2 * brake)
@@ -330,7 +342,8 @@ class LongitudinalMpc:
 
     return radar_xv
 
-  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard):
+  def update(self, modelV2, radarstate, personality=log.LongitudinalPersonality.standard, *,
+             closer_stopped_gap_m: float | None = None):
     t_follow = get_T_FOLLOW(personality)
 
     lead_xv_0 = self.process_lead(modelV2.leadsV3[0] if modelV2 is not None else None, radarstate.leadOne)
@@ -341,6 +354,8 @@ class LongitudinalMpc:
     # and then treat that as a stopped car/obstacle at this new distance.
     lead_0_obstacle = lead_xv_0[:,0] + get_stopped_equivalence_factor(lead_xv_0[:,1])
     lead_1_obstacle = lead_xv_1[:,0] + get_stopped_equivalence_factor(lead_xv_1[:,1])
+    lead_0_obstacle = closer_stopped_gap_obstacle(lead_0_obstacle, lead_xv_0, radarstate.leadOne.present, closer_stopped_gap_m)
+    lead_1_obstacle = closer_stopped_gap_obstacle(lead_1_obstacle, lead_xv_1, radarstate.leadTwo.present, closer_stopped_gap_m)
 
     x_obstacles = np.column_stack([lead_0_obstacle, lead_1_obstacle])
     self.source = MPC_SOURCES[np.argmin(x_obstacles[0])]
