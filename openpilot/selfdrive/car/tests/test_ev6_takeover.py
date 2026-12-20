@@ -301,6 +301,36 @@ class TestOwnerLifecycle(unittest.TestCase):
     self.assertTrue(rig.owner.restore_done)
     self.assertIs(rig.owner.owner.phase, Phase.RESTORED)
 
+  def test_ecu_frames_sent_during_the_uds_exchange_do_not_abort(self):
+    # On the car (route 0000007c) 10 03 + 28 03 01 took ~100 ms; the ECU's last frames arrived inside that exchange,
+    # stamped after the tick began but before the ack. They are pre-ack and must not abort the quiet window.
+    rig = Rig()
+    exchange_ns = 50 * MS
+    uds = rig.uds
+    def slow(tx_addr, request):
+      rig.clock.now += exchange_ns
+      return uds(tx_addr, request)
+    rig.owner.owner.uds = slow
+    rig.tick()  # attempt at T; both requests together take 100 ms, so the ack is at T + 100 ms
+    self.assertIs(rig.owner.owner.phase, Phase.QUIET)
+    tick_start = rig.clock.now - 2 * exchange_ns
+    self.assertEqual(rig.owner.owner.ack_floor_ns, rig.clock.now)
+    now = rig.clock.now + 10 * MS
+    rig.clock.now = now
+    rig.sm.refresh()
+    in_flight = (tick_start + 60 * MS, [claimed_frame()])  # sent before the ack, delivered with the next tick's CAN
+    CS = SimpleNamespace(gearShifter=GearShifter.park, standstill=True, brakePressed=False, accFaulted=False)
+    rig.owner.step([in_flight] + rig.can(now), CS, True)
+    self.assertIs(rig.owner.owner.phase, Phase.QUIET, rig.owner.owner.fault)
+    rig.tick(advance_ns=250 * MS)
+    self.assertIs(rig.owner.owner.phase, Phase.OWNED)
+
+  def test_ecu_frame_after_the_ack_still_aborts(self):
+    rig = Rig()
+    rig.tick()
+    rig.tick(advance_ns=50 * MS, extra=[claimed_frame()])  # stamped after the ack
+    self.assertIs(rig.owner.owner.phase, Phase.ABORT)
+
   def test_maintain_sends_tester_present_once_per_second(self):
     rig = Rig()
     self._owned(rig)

@@ -146,7 +146,7 @@ class Ev6Takeover:
     self.can_send = can_send
     # Card exit has no CAN list of its own: the restore wait reads this dedicated subscriber instead.
     self.drain = drain
-    self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING)
+    self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING, clock=clock)
     self.ready_obs, self.cruise_obs = ready_observer(), cruise_observer()
     self.ready_verified = False
     self.attached = False
