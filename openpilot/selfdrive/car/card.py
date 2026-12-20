@@ -20,6 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
+from openpilot.selfdrive.car import ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
 
 REPLAY = "REPLAY" in os.environ
 
@@ -99,6 +100,9 @@ class Car:
           cached_params = _cached_params
 
       self.CI = get_car(*self.can_callbacks, obd_callback(self.params), alpha_long_allowed, is_release, cached_params)
+      # EV6 Wind: long CarParams only when the vehicle is READY-pending with factory cruise available, else stock SCC
+      if ev6_takeover.stock_cp_required(self.CI.CP, self.can_callbacks[0]):
+        self.CI = get_car(*self.can_callbacks, obd_callback(self.params), False, is_release, cached_params)
       self.RI = interfaces[self.CI.CP.carFingerprint].RadarInterface(self.CI.CP)
       self.CP = self.CI.CP
 
@@ -117,6 +121,12 @@ class Car:
       safety_config = structs.CarParams.SafetyConfig()
       safety_config.safetyModel = structs.CarParams.SafetyModel.noOutput
       self.CP.safetyConfigs = [safety_config]
+
+    # EV6 Wind takeover owner: none for other cars, passive cars or replay
+    self.ev6 = None if (self.CP.passive or REPLAY) else ev6_takeover.Ev6Takeover.create(self.CI, self.CP, self.can_callbacks,
+                                                                                    self.sm, self.params)
+    if self.ev6 is not None:
+      ev6_takeover.install_exit_handler()
 
     if self.CP.secOcRequired:
       # Copy user key if available
@@ -163,6 +173,7 @@ class Car:
 
     can_strs = messaging.drain_sock_raw(self.can_sock, wait_for_one=True)
     can_list = can_capnp_to_list(can_strs)
+    self.can_list = can_list
 
     # Update carState from CAN
     CS = self.CI.update(can_list)
@@ -230,8 +241,9 @@ class Car:
       # Initialize CarInterface, once controls are ready
       # TODO: this can make us miss at least a few cycles when doing an ECU knockout
       self.CI.init(self.CP, *self.can_callbacks)
-      # signal pandad to switch to car safety mode
-      self.params.put_bool("ControlsReady", True)
+      # signal pandad to switch to car safety mode (EV6 Wind: after the takeover is OWNED, see ev6_takeover)
+      if self.ev6 is None:
+        self.params.put_bool("ControlsReady", True)
 
     if self.sm.all_alive(['carControl']):
       # send car controls over can
@@ -244,10 +256,13 @@ class Car:
   def step(self):
     CS, RD = self.state_update()
 
-    self.state_publish(CS, RD)
-
     initialized = (not any(e.name == EventName.selfdriveInitializing for e in self.sm['onroadEvents']) and
                    self.sm.seen['onroadEvents'])
+    if self.ev6 is not None:
+      self.ev6.step(self.can_list, CS, initialized and self.sm.all_alive(['carControl']))
+
+    self.state_publish(CS, RD)
+
     if not self.CP.passive and initialized:
       self.controls_update(CS, self.sm['carControl'])
 
@@ -269,6 +284,8 @@ class Car:
         self.step()
         self.rk.monitor_time()
     finally:
+      if self.ev6 is not None:
+        self.ev6.shutdown()
       e.set()
       t.join()
 
