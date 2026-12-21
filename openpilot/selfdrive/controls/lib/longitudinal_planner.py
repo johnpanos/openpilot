@@ -15,6 +15,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from opendbc.car.hyundai.ev6_long_profile import ev6_closer_stopped_gap_m
+from openpilot.selfdrive.controls.lib.ev6_speed_limit import EV6SpeedLimitCap
 from openpilot.common.swaglog import cloudlog
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -37,6 +38,7 @@ class LongitudinalPlanner:
     self.CP = CP
     self.mpc = LongitudinalMpc(dt=dt)
     self.closer_stopped_gap_m = ev6_closer_stopped_gap_m(CP)  # EV6 Wind only; None keeps the stock STOP_DISTANCE
+    self.speed_limit_cap = EV6SpeedLimitCap()  # EV6 optional, off by default
     self.fcw = False
     self.dt = dt
     self.accel_boost = AccelBoost()
@@ -55,6 +57,7 @@ class LongitudinalPlanner:
     v_ego = sm['carState'].vEgo
     personality = sm['selfdriveState'].personality
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
+    v_cruise_kph = self.speed_limit_cap.cap_kph(v_cruise_kph, sm['carState'].cruiseState.speedLimit)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
     a_cruise_min = A_CRUISE_MIN
     if sm['controlsState'].forceDecel:
