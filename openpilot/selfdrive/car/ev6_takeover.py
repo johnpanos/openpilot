@@ -109,17 +109,6 @@ def panda_matches_long(sm, CP, clock: Callable[[], int] = boottime_ns) -> bool:
     for ps, cfg in zip(pandas, CP.safetyConfigs, strict=True))
 
 
-def long_restore_admission(sm, CP, clock: Callable[[], int] = boottime_ns) -> bool:
-  """Restore after OWNED: the long safety is armed and controls are not allowed (the panda passes the restore steps only then)."""
-  pandas = _fresh_pandas(sm, clock)
-  return panda_matches_long(sm, CP, clock) and not any(ps.controlsAllowed for ps in pandas)
-
-
-def restore_admission(sm, CP, params, clock: Callable[[], int] = boottime_ns) -> bool:
-  """Stock restore may be sent before the long safety (diagnostic admission) or after it (long_restore_admission)."""
-  return diagnostic_admission(sm, CP, params, clock) or long_restore_admission(sm, CP, clock)
-
-
 def _sub_frames(sub) -> list[tuple[int, bytes, int]]:
   frames = []
   for event in messaging.drain_sock(sub, wait_for_one=True):
@@ -159,8 +148,7 @@ class Ev6Takeover:
     self.can_send = can_send
     # Card exit has no CAN list of its own: the restore wait reads this dedicated subscriber instead.
     self.drain = drain
-    self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING, clock=clock,
-                            restore_admission=lambda: restore_admission(sm, CP, params, clock))
+    self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING, clock=clock)
     self.ready_obs, self.cruise_obs = ready_observer(), cruise_observer()
     self.attached = False
     self.lead_sm = messaging.SubMaster(['radarState'])
@@ -200,8 +188,6 @@ class Ev6Takeover:
     deadline = self.clock() + budget_ns
     while not self.restore_done:
       now = self.clock()
-      # The card loop has stopped, so nothing else refreshes pandaStates for the restore admission.
-      self.sm.update(0)
       if self.drain is not None:
         self._observe([(now, self.drain())], now)
       result = self.owner.restore(now, self._ecu_scc_since)

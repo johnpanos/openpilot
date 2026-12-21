@@ -74,9 +74,6 @@ class FakeSM:
     self.logMonoTime['pandaStates'] = self.clock.now
     self.recv_time['pandaStates'] = time.monotonic()
 
-  def update(self, timeout):
-    self.refresh()
-
   def __getitem__(self, key):
     assert key == 'pandaStates'
     return self.pandas
@@ -486,39 +483,6 @@ class TestRestore(unittest.TestCase):
     self.assertTrue(ok)
     self.assertEqual(rig.uds.requests[-3:], [SESSION_EXTENDED, COMM_ENABLE, SESSION_DEFAULT])
     self.assertIs(rig.owner.owner.phase, Phase.RESTORED)
-
-  def test_shutdown_after_owned_restores_through_the_long_safety_when_controls_are_off(self):
-    # Card exit while OWNED: pandad keeps the long safety armed, which passes the stock restore steps with controls off.
-    rig = Rig(step_ns=10 * MS, drain=lambda: [ecu_scc_frame(0)])
-    rig.tick()
-    rig.tick(advance_ns=250 * MS)
-    self.assertIs(rig.owner.owner.phase, Phase.OWNED)
-    rig.sm.pandas = [panda(SafetyModel.hyundaiCanfd, WIND_PARAM)]
-    rig.params.put_bool('ControlsReady', True)
-    self.assertTrue(rig.owner.shutdown(budget_ns=500 * MS))
-    self.assertEqual(rig.uds.requests[-3:], [SESSION_EXTENDED, COMM_ENABLE, SESSION_DEFAULT])
-    self.assertIs(rig.owner.owner.phase, Phase.RESTORED)
-
-  def test_shutdown_after_owned_with_controls_allowed_sends_nothing(self):
-    rig = Rig(step_ns=10 * MS, drain=lambda: [ecu_scc_frame(0)])
-    rig.tick()
-    rig.tick(advance_ns=250 * MS)
-    rig.sm.pandas = [panda(SafetyModel.hyundaiCanfd, WIND_PARAM, controls_allowed=True)]
-    before = list(rig.uds.requests)
-    self.assertFalse(rig.owner.shutdown(budget_ns=100 * MS))
-    self.assertEqual(rig.uds.requests, before)
-
-  def test_shutdown_after_pandad_closed_the_relay_sends_nothing(self):
-    # Ignition off: pandad switches to NO_OUTPUT in the same tick the ignition line drops, before card exits. The panda
-    # then refuses every TX, so the restore must not even be attempted, and the exit stays inside its budget.
-    rig = Rig(step_ns=10 * MS, drain=lambda: [ecu_scc_frame(0)])
-    rig.tick()
-    rig.tick(advance_ns=250 * MS)
-    self.assertIs(rig.owner.owner.phase, Phase.OWNED)
-    rig.sm.pandas = [panda(SafetyModel.noOutput, 0, ignition=False)]
-    before = list(rig.uds.requests)
-    self.assertFalse(rig.owner.shutdown(budget_ns=100 * MS))
-    self.assertEqual(rig.uds.requests, before)
 
   def test_fault_restore_is_abandoned_after_the_budget(self):
     rig = Rig(step_ns=0)
