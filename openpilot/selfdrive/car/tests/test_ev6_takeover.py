@@ -248,6 +248,43 @@ class TestAdmission(unittest.TestCase):
     self.assertFalse(ev6.diagnostic_admission(sm, make_cp(), FakeParams(), clock))
 
 
+class FakeRadarSM:
+  def __init__(self, clock, *, present=True, radar=True, d_rel=42.0, v_rel=-1.0, age_ns=10 * MS):
+    self.clock, self.age_ns = clock, age_ns
+    self.lead = SimpleNamespace(present=present, radar=radar, dRel=d_rel, vRel=v_rel)
+    self.seen = self.alive = self.valid = {'radarState': True}
+    self.logMonoTime = {'radarState': 0}
+
+  def update(self, timeout=0):
+    self.logMonoTime['radarState'] = self.clock.now - self.age_ns
+
+  def __getitem__(self, key):
+    return SimpleNamespace(leadOne=self.lead)
+
+
+class TestRadarLead(unittest.TestCase):
+  def _rig(self, **lead):
+    rig = Rig()
+    rig.ci.CC.wind_lead = None
+    rig.owner.lead_sm = FakeRadarSM(rig.clock, **lead)
+    return rig
+
+  def test_fresh_radar_lead_is_attached_and_visible(self):
+    rig = self._rig()
+    rig.tick()
+    self.assertIs(rig.ci.CC.wind_lead, rig.owner.radar_lead)
+    lead = rig.ci.CC.wind_lead.current()
+    self.assertTrue(lead.visible)
+    self.assertEqual((lead.distance, lead.relative_speed), (42.0, -1.0))
+
+  def test_vision_only_stale_or_absent_lead_is_not_shown(self):
+    for kwargs in ({'radar': False}, {'present': False}, {'age_ns': 500 * MS}):
+      with self.subTest(**kwargs):
+        rig = self._rig(**kwargs)
+        rig.tick()
+        self.assertFalse(rig.ci.CC.wind_lead.current().visible)
+
+
 class TestOwnerLifecycle(unittest.TestCase):
   def _owned(self, rig: Rig):
     rig.tick()  # PENDING: attempt_takeover sends 10 03 and 28 03 01

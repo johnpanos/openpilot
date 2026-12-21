@@ -13,6 +13,7 @@ from opendbc.can.parser import MAX_BAD_COUNTER
 from opendbc.car import structs, uds
 from opendbc.car.can_definitions import CanData
 from opendbc.car.hyundai.ev6_long_gate import OwnerGateAdapter
+from opendbc.car.hyundai.ev6_long_lead import WindRadarLead
 from opendbc.car.hyundai.ev6_long_profile import is_wind_long
 from opendbc.car.hyundai.ev6_startup import (CLAIMED_BUS0, CLAIMED_BUS1, Ev6Startup, Phase, Ready, cruise_observer,
                                              ready_from_0x035, ready_observer)
@@ -26,6 +27,7 @@ SECOND_NS = 1_000_000_000
 PROBE_WINDOW_NS = SECOND_NS // 2  # mode choice: 0x035 / 0x175 must be verified within this window
 PANDA_MAX_AGE_NS = 300_000_000
 PANDA_MAX_AGE_S = 0.3
+RADAR_LEAD_MAX_AGE_NS = 150_000_000  # radarState leadOne, same budget as the car controller's other inputs
 UDS_TIMEOUT_S = 0.15  # per query; opendbc's startup budget is 0.15 s per request
 FAULT_RESTORE_BUDGET_NS = 5 * SECOND_NS  # after a fault, restore is polled for at most this long, then abandoned
 SHUTDOWN_RESTORE_BUDGET_NS = SECOND_NS  # card exit: restore is polled for at most this long
@@ -149,6 +151,8 @@ class Ev6Takeover:
     self.owner = Ev6Startup(uds_query, lambda: diagnostic_admission(sm, CP, params, clock), Ready.PENDING, clock=clock)
     self.ready_obs, self.cruise_obs = ready_observer(), cruise_observer()
     self.attached = False
+    self.lead_sm = messaging.SubMaster(['radarState'])
+    self.radar_lead = WindRadarLead()
     self.restore_done = False
     self.fault_ns: int | None = None
     self.last_ecu_scc_ns = 0
@@ -170,6 +174,7 @@ class Ev6Takeover:
     """Once per card tick. can_list: (stamp, [(address, data, bus), ...]) from this tick's CAN. CS: this tick's CarState."""
     now = self.clock()
     self._observe(can_list, now)
+    self._update_radar_lead(now)
     self._drive(can_list, CS, controls_ready, now)
     if self.owner.phase is Phase.OWNED and not self.attached:
       self.CI.CC.long_gate = OwnerGateAdapter(self.owner, self._native_ok)
@@ -200,6 +205,18 @@ class Ev6Takeover:
       return False
     cloudlog.event('ev6_shutdown', phase=self.owner.phase.value, fault=self.owner.fault)
     return True
+
+  def _update_radar_lead(self, now: int) -> None:
+    """Primary radar lead for the car and cluster: present, radar-matched and fresh on the boot clock."""
+    self.lead_sm.update(0)
+    cc = self.CI.CC
+    if cc is not None and hasattr(cc, 'wind_lead') and cc.wind_lead is None:
+      cc.wind_lead = self.radar_lead
+    lead = self.lead_sm['radarState'].leadOne
+    stamp = int(self.lead_sm.logMonoTime['radarState'])
+    fresh = bool(self.lead_sm.seen['radarState'] and self.lead_sm.alive['radarState'] and self.lead_sm.valid['radarState'])
+    valid = fresh and bool(lead.present) and bool(lead.radar) and 0 <= now - stamp <= RADAR_LEAD_MAX_AGE_NS
+    self.radar_lead.set_radar(valid, float(lead.dRel), float(lead.vRel))
 
   def _observe(self, can_list: Sequence, now: int) -> None:
     self.ready_obs.update(can_list, now)
