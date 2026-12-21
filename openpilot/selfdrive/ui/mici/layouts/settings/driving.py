@@ -25,6 +25,10 @@ class DrivingLayoutMici(NavScroller):
                                  description="Warn when you drift across a detected lane line.\n" +
                                              "Only above 31 mph (50 km/h), with no turn signal.")
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when openpilot is not engaged.")
+    speed_limit_toggle = BigParamControl("speed limit cap", "EV6SpeedLimit",
+                                         description="Cap the set speed at the speed limit the car's camera reads, plus the offset. " +
+                                                     "EV6 Wind long only. Never raises the set speed.")
+    speed_limit_toggle.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control)
     enable_openpilot = BigParamControl("enable openpilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use openpilot driver assistance.\n" +
                                                    "Disable to use your car's stock driver assistance.")
@@ -33,6 +37,7 @@ class DrivingLayoutMici(NavScroller):
       self._personality_toggle,
       self._initial_cruise_speed,
       always_on_dm_toggle,
+      speed_limit_toggle,
       ldw_toggle,
       enable_openpilot,
     ])
@@ -41,6 +46,7 @@ class DrivingLayoutMici(NavScroller):
     self._refresh_toggles = (
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
+      ("EV6SpeedLimit", speed_limit_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
     )
 
