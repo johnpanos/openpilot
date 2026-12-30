@@ -20,7 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
-from openpilot.selfdrive.car import ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
+from openpilot.selfdrive.car import ev6_experiments, ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
 
 REPLAY = "REPLAY" in os.environ
 
@@ -112,6 +112,8 @@ class Car:
       assert RI is not None
       self.CI, self.CP = CI, CI.CP
       self.RI = RI
+
+    ev6_experiments.apply_steering(self.CI, self.params)  # EV6 only; read once per drive
 
     self.CP.alternativeExperience = 0
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")

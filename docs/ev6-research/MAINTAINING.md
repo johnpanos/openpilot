@@ -1,0 +1,45 @@
+# One branch, and how to keep it
+
+All EV6 work lives in one branch. New ideas go in it behind a switch, not on a branch of their own.
+
+## Experiments
+Settings > experiments. All start off. They are read once when a drive starts and can only be changed with the car off.
+Every recording stores them at its start (initData), so a drive always shows what was on.
+
+| Switch | Setting | Off means |
+|---|---|---|
+| Steering speed cap | EV6CommandCap | Up to 500 deg/s, as driven |
+| Steering shake filter | EV6TorqueFilter | Raw torque sensor, as driven |
+| Stronger steering | EV6StrongSteering | The driven boost |
+| Steadier stops | EV6SteadyStops | The model's own braking |
+| Speed limit cap | EV6SpeedLimit | Set speed untouched |
+
+Any mix may be on: the panda accepts all eight steering combinations. Drive a new one alone first.
+
+**Adding one:** a line in `selfdrive/car/ev6_experiments.py`, a key in `params_keys.h`, code that does nothing when it is
+off, and a test that proves that. When it has proven itself, make it the default and delete the switch.
+
+**No switch:** bug fixes (star button, cruise echo, startup), and anything needing a different panda limit.
+
+**Can't be switched:** the upstream base, AGNOS, the panda firmware, the Jetlink version, the driving model that ships
+with the base, and the shape of messages and settings. Those change for everyone who installs the branch.
+
+## Rebasing
+Follow upstream's **releases**, not its development code. When a release comes out:
+1. Fetch the release tag, openpilot and the opendbc commit it pins.
+2. Rebase opendbc first: `git rebase --onto <pinned> <old base>`. Then openpilot, pointing at the new opendbc.
+3. Check that Jetlink's version reads the release's model files.
+4. Read upstream's changes to AGNOS, the panda and `selfdrive/controls`.
+5. Run every check below. Then install parked, at home, on Wi-Fi, keeping the old version.
+
+## Checks that must pass
+| Check | Command |
+|---|---|
+| Build, with panda firmware | `scons` |
+| Main tests | `tools/test_runner.py -j1` |
+| Car and panda tests | `python -m unittest discover -s opendbc -t .` in opendbc_repo |
+| Replay | `selfdrive/test/process_replay/test_processes.py` |
+| Switches off equals the driven steering | `test_ev6_long_lateral.py`, never edited for an experiment |
+| Build and start on the new AGNOS | AGNOS container |
+
+Main tests sometimes stop with "queue.empty()" in Params. That is an upstream bug; run them again.

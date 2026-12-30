@@ -6,21 +6,21 @@ Drives are lettered. Clock times, addresses and recordings are left out on purpo
 **Nothing marked "never driven" is proven on the road.**
 
 ## What this branch changes
-Each row is its own commit and can be reverted alone.
+Each experiment has a switch, **off by default**. With all of them off the car steers as the version driven Dec 20-30.
+See `MAINTAINING.md`.
 
-| Change | Where | State |
+| Change | Switch | State |
 |---|---|---|
-| EV6 support, takeover, USB drive recorder, phone models | base branch | Driven Dec 20-30 on openpilot 1.0. Never driven on this newer upstream |
-| Camera speed limit, cruise fix | base branch | Tests only, never driven |
-| Keep the steering tune that was driven | opendbc `2cddf6fa` | Driven. Takes out the stronger, never driven tune |
-| Cap at 220 deg/s, ramp between model steps | opendbc `82bc112f` | Replayed on recordings, never driven |
-| Torque-sensor shake filter | opendbc `b9e46ff9` | Replayed on recordings, never driven |
-| Star button without the crash | openpilot | Tests only |
-| Steady braking to a planned stop | openpilot | Replayed on recordings, never driven |
-| Jetlink 0.12.0 | openpilot | Needed for phone models on this upstream. Never run on the comma |
+| EV6 support, takeover, USB drive recorder, phone models | None | Driven Dec 20-30 on openpilot 1.0. Never driven on newer upstream |
+| Steering speed cap, 220 deg/s, with a ramp | EV6CommandCap | Replayed on recordings, never driven |
+| Torque-sensor shake filter | EV6TorqueFilter | Replayed on recordings, never driven |
+| Stronger steering | EV6StrongSteering | Never driven. 18 of 20 deep line crossings were already on the inside |
+| Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
+| Speed limit cap | EV6SpeedLimit | Tests only |
+| Star button fix, cruise fix | None, bug fixes | Tests only |
+| Jetlink 0.12.0 | None | Never run on the comma |
 
-The cap and the filter were each checked alone. **They have never been judged together on the road**, and both change how
-the wheel gives way. Drive one at a time.
+The cap and the filter both change how the wheel gives way. Drive one at a time.
 
 ## Proven (measured on this car)
 - Steering strength is the main limit in tight turns: under 0.75 for 97% of the time at 45 deg and more below 25 mph.
@@ -50,9 +50,9 @@ the wheel gives way. Drive one at a time.
 | StarPilot-era steering limits and fixes (`starpilot-era/`) | Kept for the CAN facts. The code there is no longer used |
 | Jetlink 0.11.1 | Cannot read the new upstream's model files |
 
-## Separate: lock the doors after leaving
-Local branch `ev6-door-lock`, not part of this one. The lock state is decoded (0x411 bits 22, 28, 30). A working lock command
-is not known, and it needs two parked recordings first. It changes nothing on the car.
+## Lock the doors after leaving
+The lock state is decoded (0x411 bits 22, 28, 30). A working lock command is not known, and it needs two parked recordings
+first. Nothing sends. See `door-lock/`.
 
 ## Files
 | Folder | What |

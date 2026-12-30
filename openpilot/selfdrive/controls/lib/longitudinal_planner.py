@@ -15,6 +15,8 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from opendbc.car.hyundai.ev6_long_profile import ev6_closer_stopped_gap_m, is_wind_long
+from openpilot.common.params import Params
+from openpilot.selfdrive.car import ev6_experiments
 from openpilot.selfdrive.controls.lib.ev6_speed_limit import EV6SpeedLimitCap
 from openpilot.selfdrive.controls.lib.ev6_stop_point import EV6StopPoint
 from openpilot.common.swaglog import cloudlog
@@ -40,7 +42,9 @@ class LongitudinalPlanner:
     self.mpc = LongitudinalMpc(dt=dt)
     self.closer_stopped_gap_m = ev6_closer_stopped_gap_m(CP)  # EV6 Wind only; None keeps the stock STOP_DISTANCE
     self.speed_limit_cap = EV6SpeedLimitCap()  # EV6 optional, off by default
-    self.stop_point = EV6StopPoint(dt) if is_wind_long(CP) else None  # EV6 Wind only
+    # EV6 Wind experiment, read once per drive
+    steady_stops = is_wind_long(CP) and ev6_experiments.enabled(ev6_experiments.STEADY_STOPS, Params())
+    self.stop_point = EV6StopPoint(dt) if steady_stops else None
     self.fcw = False
     self.dt = dt
     self.accel_boost = AccelBoost()

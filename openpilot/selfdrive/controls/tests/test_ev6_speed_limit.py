@@ -2,7 +2,7 @@ import unittest
 
 from openpilot.common.constants import CV
 from openpilot.selfdrive.car.cruise import V_CRUISE_MIN
-from openpilot.selfdrive.controls.lib.ev6_speed_limit import EV6SpeedLimitCap, REFRESH_FRAMES
+from openpilot.selfdrive.controls.lib.ev6_speed_limit import EV6SpeedLimitCap
 
 
 class FakeParams:
@@ -53,15 +53,13 @@ class TestEV6SpeedLimitCap(unittest.TestCase):
     self.assertEqual(c.cap_kph(60., mph(25)), V_CRUISE_MIN)
     self.assertEqual(c.cap_kph(5., mph(25)), 5.)
 
-  def test_param_change_is_picked_up_after_refresh(self):
+  def test_a_change_waits_for_the_next_drive(self):
     params = FakeParams(enabled=False)
     c = self.cap(params)
-    self.assertEqual(c.cap_kph(100., mph(45)), 100.)
     params.values["EV6SpeedLimit"] = True
-    last = None
-    for _ in range(REFRESH_FRAMES + 1):
-      last = c.cap_kph(100., mph(45))
-    self.assertAlmostEqual(last, 45 * CV.MPH_TO_KPH, places=3)
+    for _ in range(500):
+      self.assertEqual(c.cap_kph(100., mph(45)), 100.)
+    self.assertAlmostEqual(self.cap(params).cap_kph(100., mph(45)), 45 * CV.MPH_TO_KPH, places=3)
 
 
 if __name__ == "__main__":

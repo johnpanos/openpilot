@@ -6,6 +6,7 @@ from openpilot.selfdrive.ui.mici.layouts.settings.network.network_layout import 
 from openpilot.selfdrive.ui.mici.layouts.settings.device.device_layout import DeviceLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.developer import DeveloperLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.software import SoftwareLayoutMici
+from openpilot.selfdrive.ui.mici.layouts.settings.experiments import ExperimentsLayoutMici
 from openpilot.selfdrive.ui.mici.layouts.settings.firehose import FirehoseLayout
 from openpilot.selfdrive.ui.mici.layouts.settings.jetlink import JetlinkLayoutMici
 from openpilot.system.ui.lib.application import gui_app, FontWeight
@@ -49,8 +50,13 @@ class SettingsLayout(NavScroller):
     jetlink_btn = SettingsBigButton("jetlink", "", gui_app.texture("icons_mici/settings/device/phone.png", 64, 64))
     jetlink_btn.set_click_callback(lambda: gui_app.push_widget(jetlink_panel))
 
+    experiments_panel = ExperimentsLayoutMici()
+    experiments_btn = SettingsBigButton("experiments", "", gui_app.texture("icons_mici/settings/developer_icon.png", 64, 60))
+    experiments_btn.set_click_callback(lambda: gui_app.push_widget(experiments_panel))
+
     self._scroller.add_widgets([
       driving_btn,
+      experiments_btn,
       network_btn,
       self._device_button,
       software_btn,
