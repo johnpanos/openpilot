@@ -14,8 +14,9 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import Longi
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
-from opendbc.car.hyundai.ev6_long_profile import ev6_closer_stopped_gap_m
+from opendbc.car.hyundai.ev6_long_profile import ev6_closer_stopped_gap_m, is_wind_long
 from openpilot.selfdrive.controls.lib.ev6_speed_limit import EV6SpeedLimitCap
+from openpilot.selfdrive.controls.lib.ev6_stop_point import EV6StopPoint
 from openpilot.common.swaglog import cloudlog
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
@@ -39,6 +40,7 @@ class LongitudinalPlanner:
     self.mpc = LongitudinalMpc(dt=dt)
     self.closer_stopped_gap_m = ev6_closer_stopped_gap_m(CP)  # EV6 Wind only; None keeps the stock STOP_DISTANCE
     self.speed_limit_cap = EV6SpeedLimitCap()  # EV6 optional, off by default
+    self.stop_point = EV6StopPoint(dt) if is_wind_long(CP) else None  # EV6 Wind only
     self.fcw = False
     self.dt = dt
     self.accel_boost = AccelBoost()
@@ -78,6 +80,8 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      if self.stop_point is not None:
+        self.stop_point.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -122,6 +126,12 @@ class LongitudinalPlanner:
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
                   (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e)]
+
+    if self.stop_point is not None and not reset_state:
+      model, lead = sm['modelV2'], sm['radarState'].leadOne
+      stop_accel = self.stop_point.update(v_ego, output_a_target_e2e, model.position.x, model.velocity.x, lead.present, lead.vLead)
+      if stop_accel is not None:
+        candidates.append((stop_accel, LongitudinalPlanSource.e2e, False))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
