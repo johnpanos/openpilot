@@ -2,14 +2,13 @@
 import raylib_nb as rl
 import time
 
-from openpilot.common.qrcode import make_texture
 from openpilot.selfdrive.ui.extstorage_view import speed
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, GreyBigButton
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.selfdrive.ui.mici.widgets.qr import QR
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.system.companion.screen import read_status, request
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller import NavScroller
 
 STATUS_PERIOD_S = 0.5
@@ -29,36 +28,18 @@ def link_text(status: dict | None) -> str:
   return 'connected' if any(p['connected'] for p in status['phones']) else 'not connected'
 
 
-class PairingCode(Widget):
-  """The QR code, dark on white with its quiet border: phones read that best."""
-  SIZE = 210
+class PairingCode(QR):
+  """The comma's usual QR code, for a text that arrives after the page opens."""
 
   def __init__(self):
-    super().__init__()
-    self._text: str | None = None
-    self._texture: rl.Texture | None = None
-    self.set_rect(rl.Rectangle(0, 0, self.SIZE, self.SIZE))
+    super().__init__("")
 
-  def set_text(self, text: str | None):
-    if text == self._text:
-      return
-    self._unload()
-    self._text = text
-    if text is not None:
-      self._texture = make_texture(text)
-
-  def _unload(self):
-    if self._texture is not None and self._texture.id != 0:
-      rl.unload_texture(self._texture)
-    self._texture = None
-
-  def _render(self, rect: rl.Rectangle):
-    if self._texture is None:
-      return
-    rl.draw_texture_ex(self._texture, rl.Vector2(round(rect.x), round(rect.y)), 0.0, self.SIZE / self._texture.height, rl.WHITE)
-
-  def __del__(self):
-    self._unload()
+  def set_text(self, text: str):
+    if text != self._url:
+      if self._texture and self._texture.id != 0:
+        rl.unload_texture(self._texture)
+      self._url = text
+      self._texture = self._generate_qr_code()
 
 
 class PairPhonePage(NavScroller):
@@ -67,11 +48,13 @@ class PairPhonePage(NavScroller):
   def __init__(self):
     super().__init__()
     self._phones: set[str] | None = None
-    self._info = GreyBigButton('scan with the\ncomma app', 'starting...')
+    self._info = GreyBigButton('pair a phone', 'starting...', gui_app.texture('icons_mici/settings/device/phone.png', 64, 64))
     self._code = PairingCode()
     self._shown = False
     self._next_t = 0.0
     self._asked_t = 0.0
+    self._code.set_visible(False)
+    self._scroller.scroll_indicator_start_after = self._code
     self._scroller.add_widgets([self._code, self._info])
 
   def show_event(self):
@@ -99,10 +82,11 @@ class PairPhonePage(NavScroller):
       self._info.set_value('paired')
     elif pairing:
       self._shown = True
-      self._info.set_value(f'{max(0, round(pairing["until"] - now))} seconds left')
+      self._info.set_value(f'scan in comma app\n{max(0, round(pairing["until"] - now))} seconds left')
     elif now - self._asked_t > 3:
       self._info.set_value('the code expired, open this page again' if self._shown else 'unavailable')
-    self._code.set_text(pairing['qr'] if pairing else None)
+    if pairing:
+      self._code.set_text(pairing['qr'])
     self._code.set_visible(bool(pairing))
 
 
