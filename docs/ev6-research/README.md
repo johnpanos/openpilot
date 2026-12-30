@@ -50,6 +50,10 @@ the wheel gives way. Drive one at a time.
 | StarPilot-era steering limits and fixes (`starpilot-era/`) | Kept for the CAN facts. The code there is no longer used |
 | Jetlink 0.11.1 | Cannot read the new upstream's model files |
 
+## Separate: lock the doors after leaving
+Local branch `ev6-door-lock`, not part of this one. The lock state is decoded (0x411 bits 22, 28, 30). A working lock command
+is not known, and it needs two parked recordings first. It changes nothing on the car.
+
 ## Files
 | Folder | What |
 |---|---|
