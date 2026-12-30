@@ -120,6 +120,7 @@ procs = [
   PythonProcess("uploader", "openpilot.system.loggerd.uploader", always_run),
   PythonProcess("extstoraged", "openpilot.system.extstorage.extstorage", always_run, enabled=COMMA_HARDWARE),
   PythonProcess("eventmarkerd", "openpilot.system.extstorage.eventmarker", only_onroad, enabled=COMMA_HARDWARE),
+  PythonProcess("companiond", "openpilot.system.companion.companiond", always_run, enabled=COMMA_HARDWARE),
 
   # debug procs
   PythonProcess("webrtcd", "openpilot.system.webrtc.webrtcd", or_(livestream, notcar)),

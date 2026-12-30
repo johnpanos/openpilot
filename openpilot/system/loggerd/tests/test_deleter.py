@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from unittest import mock
 
 import openpilot.system.loggerd.deleter as deleter
+from openpilot.system.companion.drives import mark_copied
 from openpilot.system.loggerd.tests.loggerd_tests_common import UploaderTestCase
 
 Stats = namedtuple("Stats", ['f_bavail', 'f_blocks', 'f_frsize'])
@@ -63,6 +64,14 @@ class TestDeleter(UploaderTestCase):
       self.make_file_with_data("boot", self.seg_format[:-4]),
       self.make_file_with_data("crash", self.seg_format2[:-4]),
     ])
+
+  def test_copied_segments_go_first(self):
+    on_comma_only = self.make_file_with_data(self.seg_format.format(0), self.f_type)
+    copied = self.make_file_with_data(self.seg_format.format(1), self.f_type)
+    preserved = self.make_file_with_data(self.seg_format2.format(0), self.f_type, preserve_xattr=deleter.PRESERVE_ATTR_VALUE)
+    for f_path in (copied, preserved):
+      mark_copied(f_path.parent)
+    self.assertDeleteOrder([copied, on_comma_only, preserved])
 
   def test_no_delete_when_available_space(self):
     f_path = self.make_file_with_data(self.seg_dir, self.f_type)

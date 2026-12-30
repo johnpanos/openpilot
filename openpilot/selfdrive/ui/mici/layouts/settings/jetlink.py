@@ -2,6 +2,7 @@ import time
 
 from openpilot import jetlink_adapter
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigMultiParamToggle
+from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets.scroller import NavScroller
 
 # JetlinkLink's index into jetlink's MODES: 0 off, 1 USB, 2 iOS. Wi-Fi (3) is set over SSH only
@@ -34,6 +35,7 @@ class JetlinkLayoutMici(NavScroller):
       self._status_btn,
       self._model_btn,
     ])
+    ui_state.add_settings_changed_callback(self._link_toggle._load_value)
 
   def show_event(self):
     super().show_event()

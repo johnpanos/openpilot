@@ -4,6 +4,7 @@ import shutil
 import threading
 from openpilot.common.hardware.hw import Paths
 from openpilot.common.swaglog import cloudlog
+from openpilot.system.companion.drives import is_copied
 from openpilot.system.loggerd.config import get_available_bytes, get_available_percent
 from openpilot.system.loggerd.uploader import listdir_by_creation
 from openpilot.system.loggerd.xattr_cache import getxattr
@@ -55,8 +56,8 @@ def deleter_step() -> tuple[bool, str | None]:
   dirs = listdir_by_creation(Paths.log_root())
   preserved_dirs = get_preserved_segments(dirs)
 
-  # remove the earliest directory we can
-  for delete_dir in sorted(dirs, key=lambda d: (d in DELETE_LAST, d in preserved_dirs)):
+  # remove the earliest directory we can, those already on the phone or the SSD first
+  for delete_dir in sorted(dirs, key=lambda d: (d in DELETE_LAST, d in preserved_dirs, not is_copied(os.path.join(Paths.log_root(), d)))):
     delete_path = os.path.join(Paths.log_root(), delete_dir)
 
     if any(name.endswith(".lock") for name in os.listdir(delete_path)):

@@ -224,6 +224,7 @@ class DeviceLayoutMici(NavScroller):
     ])
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
+    ui_state.add_settings_changed_callback(self._update_toggles)
 
   def _on_metric_toggle(self, state: bool):
     ui_state.params.put_bool("IsMetric", state, block=True)

@@ -15,8 +15,12 @@ class ExperimentsLayoutMici(NavScroller):
       toggle.set_enabled(ui_state.is_offroad)
       self._toggles.append((experiment.key, toggle))
     self._scroller.add_widgets([toggle for _, toggle in self._toggles])
+    ui_state.add_settings_changed_callback(self._refresh)
 
   def show_event(self):
     super().show_event()
+    self._refresh()
+
+  def _refresh(self):
     for key, toggle in self._toggles:
       toggle.set_checked(ui_state.params.get_bool(key))

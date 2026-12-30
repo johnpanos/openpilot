@@ -52,6 +52,8 @@ class DrivingLayoutMici(NavScroller):
       gui_app.set_show_fps(True)
 
     ui_state.add_engaged_transition_callback(self._update_toggles)
+    ui_state.add_settings_changed_callback(self._update_toggles)
+    ui_state.add_settings_changed_callback(self._personality_toggle._load_value)
 
   def _update_state(self):
     super()._update_state()

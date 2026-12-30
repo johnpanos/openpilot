@@ -11,6 +11,7 @@ from openpilot.common.realtime import drop_realtime
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.lib.prime_state import PrimeState
 from openpilot.selfdrive.ui.lib.notifications import Notifications
+from openpilot.system.companion.screen import settings_changed_at
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.hardware import HARDWARE, PC
 from openpilot.common.hardware.usb import cable_connected, get_usb_state, is_chestnut_usb_id, usb_host_connected
@@ -123,6 +124,9 @@ class UIState:
     self._offroad_transition_callbacks: list[Callable[[], None]] = []
     self._engaged_transition_callbacks: list[Callable[[], None]] = []
     self._on_body_changed_callbacks: list[Callable[[], None]] = []
+    self._settings_changed_callbacks: list[Callable[[], None]] = []
+    self._settings_changed_at = settings_changed_at()
+    self._settings_seen_at = self._settings_changed_at
 
   def add_offroad_transition_callback(self, callback: Callable[[], None]):
     self._offroad_transition_callbacks.append(callback)
@@ -132,6 +136,10 @@ class UIState:
 
   def add_on_body_changed_callbacks(self, callback: Callable[[], None]):
     self._on_body_changed_callbacks.append(callback)
+
+  def add_settings_changed_callback(self, callback: Callable[[], None]):
+    """Called when the phone changed a setting, so an open page shows it."""
+    self._settings_changed_callbacks.append(callback)
 
   @property
   def engaged(self) -> bool:
@@ -157,12 +165,17 @@ class UIState:
     self._update_state()
     self._update_status()
     self._update_chestnut_state()
+    if self._settings_changed_at != self._settings_seen_at:
+      self._settings_seen_at = self._settings_changed_at
+      for callback in self._settings_changed_callbacks:
+        callback()
     device.update()
 
   def _params_refresh_worker(self):
     drop_realtime()
     while True:
       self.update_params()
+      self._settings_changed_at = settings_changed_at()
       time.sleep(PARAM_UPDATE_TIME)
 
   def _update_state(self) -> None:

@@ -42,6 +42,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from openpilot.system.companion.drives import mark_copied
 from openpilot.system.extstorage.eventmarker import EVENTS_NAME
 
 _LOCAL = r'(?:[a-f0-9]{8}--[a-f0-9]{10}|[0-9]{4}-[0-9]{2}-[0-9]{2}--[0-9]{2}-[0-9]{2}-[0-9]{2})'
@@ -410,6 +411,7 @@ class Mirror:
         pass
     _fsync_path(self.dst, os.O_RDONLY | os.O_DIRECTORY)
     self._mark_synced(name)
+    mark_copied(self.src / name)  # the deleter takes copied segments first
     for key in [k for k in self._streams if k[0] == name]:
       del self._streams[key]
     self._growth.pop(name, None)

@@ -134,6 +134,7 @@ class DeveloperLayoutMici(NavScroller):
       gui_app.set_show_fps(True)
 
     ui_state.add_offroad_transition_callback(self._update_toggles)
+    ui_state.add_settings_changed_callback(self._update_toggles)
 
   def _update_state(self):
     super()._update_state()
