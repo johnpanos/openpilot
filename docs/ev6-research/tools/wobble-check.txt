@@ -1,0 +1,4 @@
+Steering wobble check, for each close call in a turn. Read only.
+1. From 3 s before to 2 s after, plot: carState.steeringTorque (raw driver-force sensor), steeringPressed, steering strength sent (frame 0xCB byte 6 / 250), and angle asked against angle reached.
+2. It fits if the sensor swings quickly back and forth past about 75 (city) to 125 (25 mph and up) while steeringPressed is false, the strength falls below its normal level (about 0.85, or 0.95 above 56 mph), and the car then turns less than asked. A steady force in one direction is a hand on the wheel, not wobble.
+3. Count how often that happens in all turns, not only the close calls, and replay the strength with a 0.1 s filter on the sensor to see how much would come back. Report only; propose no change.
