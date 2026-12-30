@@ -267,6 +267,11 @@ class Updater:
       return hash_mismatch or branch_mismatch
     return False
 
+  @property
+  def up_to_date(self) -> bool:
+    """The running install already is the newest commit of the target branch."""
+    return (self.get_branch(BASEDIR), self.get_commit_hash(BASEDIR)) == (self.target_branch, self.branches.get(self.target_branch))
+
   def get_branch(self, path: str) -> str:
     return run(["git", "rev-parse", "--abbrev-ref", "HEAD"], path).rstrip()
 
@@ -481,6 +486,9 @@ def main() -> None:
           cloudlog.info("skipping fetch, connection metered")
         elif wait_helper.user_request == UserRequest.CHECK:
           cloudlog.info("skipping fetch, only checking")
+        elif updater.up_to_date:
+          # a fetch always prepares a clean copy, and without a prebuilt branch that means a full compile at the next boot
+          cloudlog.info("skipping fetch, already up to date")
         else:
           updater.fetch_update()
           write_time_to_param(params, "UpdaterLastFetchTime")
