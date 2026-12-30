@@ -23,7 +23,6 @@ from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.system.manager.ancillary import ANCILLARY_PROCESSES
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
-from openpilot.selfdrive.selfdrived.ev6_bookmark import star_bookmark_pressed
 
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware import HARDWARE
@@ -78,7 +77,7 @@ class SelfdriveD:
     self.jetlink_swaps = HOOKS.swap_events(DT_CTRL)   # None when jetlink cannot run
 
     # Setup sockets
-    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents', 'bookmarkButton'])
+    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'])
 
     self.gps_location_service = get_gps_location_service(self.params)
     self.gps_packets = [self.gps_location_service]
@@ -583,8 +582,6 @@ class SelfdriveD:
 
   def step(self):
     CS = self.data_sample()
-    if star_bookmark_pressed(CS):
-      self.pm.send('bookmarkButton', messaging.new_message('bookmarkButton', valid=True))
     self.update_events(CS)
     if not self.CP.passive and self.initialized:
       self.enabled, self.active = self.state_machine.update(self.events)

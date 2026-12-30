@@ -202,6 +202,15 @@ def is_cancel(button) -> bool:
   return str(button.type) == 'cancel' and bool(button.pressed)
 
 
+def is_star(button) -> bool:
+  """The EV6 star button, which the car port reports as altButton2 (opendbc carstate WIND_STAR_BUTTON).
+
+  It is read from carState here, not republished: msgq allows one publisher per service, the UI already owns
+  bookmarkButton, and a second publisher makes the first one's next send raise and take its process down.
+  """
+  return str(button.type) == 'altButton2' and bool(button.pressed)
+
+
 def _log(what: str, **kwargs) -> None:
   try:
     from openpilot.common.swaglog import cloudlog
@@ -257,6 +266,7 @@ def main() -> None:
     bookmark = bool(bookmarks)
     for msg in messaging.drain_sock(every['carState']):
       cancel |= any(is_cancel(b) for b in msg.carState.buttonEvents)
+      bookmark |= any(is_star(b) for b in msg.carState.buttonEvents)
 
     sample = build_sample(msgs, time.monotonic(), events, cancel, bookmark)
     journal.write(detector.update(sample))
