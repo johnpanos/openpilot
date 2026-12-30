@@ -23,6 +23,7 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | Phone link | None | Installed Dec 30 |
 | Star button fix, cruise fix | None, bug fixes | Tests only |
 | Jetlink 0.12.0 | None | Never run on the comma. Reads the model files of 1.0 and of the next release |
+| Alerts when Jetlink's big model is ready, lost or driving | None, bug fix | Tests only |
 | Updater no longer rebuilds when nothing is new | None | Tests only |
 
 The cap and the filter both change how the wheel gives way. Drive one at a time.

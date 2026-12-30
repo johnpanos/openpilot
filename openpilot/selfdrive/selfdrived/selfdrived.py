@@ -48,6 +48,7 @@ MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
 
 HOOKS = jetlink_adapter.hooks()
+BIG_MODEL_ON_SECONDS = 3.
 
 
 class SelfdriveD:
@@ -75,6 +76,7 @@ class SelfdriveD:
     self.big_model_failed = False
     self.big_model_ready_t = 0.
     self.jetlink_swaps = HOOKS.swap_events(DT_CTRL)   # None when jetlink cannot run
+    self.big_model_on_frames = 0
 
     # Setup sockets
     self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'])
@@ -195,6 +197,19 @@ class SelfdriveD:
       flags = self.jetlink_swaps.update(model_ok, model_ok and self.sm['modelV2'].big, in_control)
       if flags.no_entry:
         self.events.add(EventName.bigModelLoading)   # no engaging for the second after a swap
+      if flags.offer and in_control:
+        self.events.add(EventName.bigModelAvailable)
+      if flags.link_lost and in_control:
+        self.events.add(EventName.bigModelLinkLost)
+      # the chime is one tick, so hold its alert. End it on an engagement, or its sound replays over the engage sound,
+      # and on another swap, when it is no longer true
+      if flags.chime:
+        self.big_model_on_frames = int(BIG_MODEL_ON_SECONDS / DT_CTRL)
+      if in_control or self.jetlink_swaps.settling:
+        self.big_model_on_frames = 0
+      if self.big_model_on_frames > 0:
+        self.big_model_on_frames -= 1
+        self.events.add(EventName.bigModelOn)
 
     if self.sm.recv_frame['lateralManeuverPlan'] > 0:
       self.events.add(EventName.lateralManeuver)
