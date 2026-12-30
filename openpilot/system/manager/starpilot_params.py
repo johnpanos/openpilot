@@ -9,7 +9,7 @@ the learner starts fresh, which is what would happen anyway.
 import json
 import struct
 
-import capnp
+import fastcapnp as capnp
 
 from openpilot.cereal import log
 from opendbc.car.structs import car
