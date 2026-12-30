@@ -25,12 +25,18 @@ off, and a test that proves that. When it has proven itself, make it the default
 with the base, and the shape of messages and settings. Those change for everyone who installs the branch.
 
 ## Rebasing
-Follow upstream's **releases**, not its development code. When a release comes out:
+Follow upstream's **releases**, not its development code. The base is 1.0, with opendbc at the commit it pins. When a release
+comes out:
 1. Fetch the release tag, openpilot and the opendbc commit it pins.
 2. Rebase opendbc first: `git rebase --onto <pinned> <old base>`. Then openpilot, pointing at the new opendbc.
 3. Check that Jetlink's version reads the release's model files.
 4. Read upstream's changes to AGNOS, the panda and `selfdrive/controls`.
 5. Run every check below. Then install parked, at home, on Wi-Fi, keeping the old version.
+
+## How it reaches the car
+The comma follows this branch on GitHub. It checks while parked, downloads a new commit, and switches at its next restart.
+It then compiles, so the first start after an update is slow. **A push is an install**: push only what has passed every
+check below. The comma keeps the previous version until the new one has started.
 
 ## Checks that must pass
 | Check | Command |

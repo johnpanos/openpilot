@@ -7,18 +7,19 @@ Drives are lettered. Clock times, addresses and recordings are left out on purpo
 
 ## What this branch changes
 Each experiment has a switch, **off by default**. With all of them off the car steers as the version driven Dec 20-30.
-See `MAINTAINING.md`.
+The base is upstream's 1.0 release. See `MAINTAINING.md`.
 
 | Change | Switch | State |
 |---|---|---|
-| EV6 support, takeover, USB drive recorder, phone models | None | Driven Dec 20-30 on openpilot 1.0. Never driven on newer upstream |
+| EV6 support, takeover, USB drive recorder, phone models | None | Driven Dec 20-30 |
 | Steering speed cap, 220 deg/s, with a ramp | EV6CommandCap | Replayed on recordings, never driven |
 | Torque-sensor shake filter | EV6TorqueFilter | Replayed on recordings, never driven |
 | Stronger steering | EV6StrongSteering | Never driven. 18 of 20 deep line crossings were already on the inside |
 | Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
 | Speed limit cap | EV6SpeedLimit | Tests only |
 | Star button fix, cruise fix | None, bug fixes | Tests only |
-| Jetlink 0.12.0 | None | Never run on the comma |
+| Jetlink 0.12.0 | None | Never run on the comma. Reads the model files of 1.0 and of the next release |
+| Updater no longer rebuilds when nothing is new | None | Tests only |
 
 The cap and the filter both change how the wheel gives way. Drive one at a time.
 
@@ -48,7 +49,7 @@ The cap and the filter both change how the wheel gives way. Drive one at a time.
 | The strength fade is a small part at low speed (same file) | It is the largest part in real tight turns |
 | Shake makes strength worse above 56 mph (`measured/2-drive-review.md`) | Wrong; the replay restarted each minute. See `changes/torque-filter.md` |
 | StarPilot-era steering limits and fixes (`starpilot-era/`) | Kept for the CAN facts. The code there is no longer used |
-| Jetlink 0.11.1 | Cannot read the new upstream's model files |
+| Jetlink 0.11.1 | Cannot read the model files of the release after 1.0 |
 
 ## Lock the doors after leaving
 The lock state is decoded (0x411 bits 22, 28, 30). A working lock command is not known, and it needs two parked recordings
