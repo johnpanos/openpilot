@@ -17,7 +17,7 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | Wheel sensor steering, in place of the boost from 25 mph | EV6StrongSteering | Replayed on recordings, never driven |
 | Hands-off strength, 0.95 from 25 mph | EV6SpeedLimit | Replayed: overshoots slightly more than the wheel sensor steering alone. 0.95 driven above 56 mph only |
 | Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
-| Start at the last speed limit the camera read, remembered for half a mile | EV6SpeedLimitOffset | Tests only, never driven. Replaces the removed speed limit cap |
+| Start at the last speed limit the camera read, remembered for half a mile | EV6LimitStart | Tests only, never driven. Replaces the removed speed limit cap |
 | Switches that change while driving, not engaged | None | Tests only |
 | Raw steering test | A choice, off at every start | Simulated car and replay only, never driven |
 | Phone link | None | Installed Dec 30 |

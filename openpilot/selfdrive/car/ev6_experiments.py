@@ -45,8 +45,7 @@ TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
                            "Keeps sensor shake from weakening the steering below 45 mph. A light touch may take longer to register. Never driven.")
 STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
                           "Brakes evenly to a stop the driving model has planned, with no car ahead. Never driven.")
-# Uses the setting of the removed speed limit cap's offset, so a comma that already has it needs no compile
-LIMIT_START = Experiment("EV6SpeedLimitOffset", "start at the speed limit",
+LIMIT_START = Experiment("EV6LimitStart", "start at the speed limit",
                          "Engaging starts at the last speed limit the car's camera read, up to half a mile back. It can be faster than you " +
                          "are driving. The screen shows it first. Once engaged it does nothing. Resume keeps your earlier speed. Never driven.")
 

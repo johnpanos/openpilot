@@ -12,7 +12,7 @@ Settings > experiments. All start off. They can be changed while openpilot is no
 | Wheel sensor steering | EV6StrongSteering (name kept from a removed switch) | The driven boost |
 | Hands-off strength | EV6SpeedLimit (name kept from a removed switch) | Strength up to 0.85, 0.95 on the freeway |
 | Steadier stops | EV6SteadyStops | The model's own braking |
-| Start at the speed limit | EV6SpeedLimitOffset (name kept from a removed setting) | The usual starting speed |
+| Start at the speed limit | EV6LimitStart | The usual starting speed |
 | Raw steering test | None: a choice in memory, off at every start | openpilot's own steering, bit for bit |
 
 The raw test isn't a saved setting on purpose, so a restart can never bring it back. It sends planned steering straight to the car:
@@ -48,9 +48,6 @@ Every pair today:
 **Can't be switched:** the upstream base, AGNOS, the panda firmware, the Jetlink version, the driving model that ships
 with the base, and the shape of messages and settings. Those change for everyone who installs the branch, and the comma has to compile after them.
 
-**Waiting:** the Jetlink alerts (big model ready, lost, driving) merge cleanly, but add message types. They go in with the next change that
-needs compiling anyway.
-
 ## Rebasing
 Follow upstream's **releases**, not its development code. The base is 1.0, with opendbc at the commit it pins. When a release
 comes out:
@@ -62,6 +59,7 @@ comes out:
 
 ## How it reaches the car
 The comma follows this branch on GitHub. It checks while parked, downloads a new commit, and switches at its next restart.
+On a phone's hotspot it only downloads after three days without an update, or when asked on the comma. Updates have to be on (DisableUpdates 0).
 It then compiles, so the first start after an update is slow. **A push is an install**: push only what has passed every
 check below. The comma keeps the previous version until the new one has started.
 
