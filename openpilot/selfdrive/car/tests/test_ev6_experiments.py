@@ -22,10 +22,10 @@ class TestEV6Experiments(OpenpilotTestCase):
       self.assertFalse(params.get_default_value(e.key), e.key)
 
   def test_a_new_install_steers_as_driven(self):
-    self.assertEqual(apply_steering(car(), Params()), SteeringExperiments(False, False))
+    self.assertEqual(apply_steering(car(), Params()), SteeringExperiments(False, False, False))
 
   def test_each_setting_turns_on_only_its_own_experiment(self):
-    for key, field in (("EV6CommandCap", "command_cap"), ("EV6TorqueFilter", "torque_filter")):
+    for key, field in (("EV6StrongSteering", "wheel_correction"), ("EV6CommandCap", "command_cap"), ("EV6TorqueFilter", "torque_filter")):
       params = SimpleNamespace(get_bool=lambda k, on=key: k == on)
       self.assertEqual(apply_steering(car(), params), SteeringExperiments(**{field: True}))
 

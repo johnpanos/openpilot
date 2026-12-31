@@ -14,6 +14,7 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | EV6 support, takeover, USB drive recorder, phone models | None | Driven Dec 20-30 |
 | Steering speed cap, 220 deg/s, with a ramp | EV6CommandCap | Replayed on recordings, never driven |
 | Torque-sensor shake filter | EV6TorqueFilter | Replayed on recordings, never driven |
+| Wheel sensor steering, in place of the boost from 25 mph | EV6StrongSteering | Replayed on recordings, never driven |
 | Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
 | Speed limit cap | EV6SpeedLimit | Tests only |
 | Star button fix, cruise fix | None, bug fixes | Tests only |
