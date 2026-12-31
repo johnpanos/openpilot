@@ -114,8 +114,9 @@ class Daemon:
     if not self.service.pairing.active:
       self._pairing = None
     connected = set(self.service.streams.values())
-    status = {'monotonic': now, 'pairing': self._pairing, 'hold': self.service.hold(),
-              'copying': self.service.transfers.copying, 'rate_bps': round(self._rate[2]),
+    hold = self.service.hold()
+    status = {'monotonic': now, 'pairing': self._pairing, 'hold': hold,
+              'copying': hold is None and self.service.transfers.copying, 'rate_bps': round(self._rate[2]),
               'phones': [{**p, 'connected': p['id'] in connected} for p in self.service.phones.list()]}
     write_private(self.runtime / STATUS_NAME, json.dumps(status).encode())
 
@@ -133,6 +134,8 @@ class Daemon:
   def step(self, state: CommaState) -> None:
     self.holder.set(state)
     if state.started:
+      if self.service.transfers.copying:
+        self._next_status = 0.0  # the screen should not go on saying "copying"
       self.service.transfers.cut()
       if self.service.pairing.active:
         self.service.pairing.close()

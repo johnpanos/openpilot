@@ -303,8 +303,12 @@ class TestCopies(CompanionCase):
     t = threading.Thread(target=read_on)
     t.start()
     time.sleep(0.2)
+    self.daemon._next_status = 0
+    self.daemon.step(PARKED_STATE)
+    self.assertTrue(read_status(self.dir / 'runtime')['copying'])
     started = time.monotonic()
     self.daemon.step(DRIVING)
+    self.assertFalse(read_status(self.dir / 'runtime')['copying'])
     while self.daemon.service.transfers._open and time.monotonic() - started < 5:
       time.sleep(0.01)
     self.assertLess(time.monotonic() - started, 1.0)
