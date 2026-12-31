@@ -71,6 +71,7 @@ class Setting:
   run: Callable[..., None] | None = None  # an action; with a text to go with it when it has input
   write: Callable[[Store, Any], None] | None = None  # for a setting that is more than one saved key
   input: dict[str, Any] | None = None  # for TEXT, or an ACTION that needs some: label, secret, min, max
+  refuse: Callable[[Any, CommaState], str | None] = lambda value, s: None  # why this value can't be had now
   heading: str = ''                    # starts a group with this title
   home: Callable[[Store], str] | None = None  # said on the app's first page while it holds
 
@@ -120,6 +121,12 @@ TEST_MODES = (('JoystickDebugMode', 'Joystick', 'Steer, gas and brake from a con
 
 def _test_mode(p: Store) -> int:
   return next((i for i, (key, _, _) in enumerate(TEST_MODES, 1) if p.get_bool(key)), 0)
+
+
+def _no_test_mode(value: Any, s: CommaState) -> str | None:
+  """The comma's own page has the same condition."""
+  needs_gas = value and TEST_MODES[value - 1][0] == 'LongitudinalManeuverMode' and not s.longitudinal
+  return 'openpilot has to control gas and brakes for this test' if needs_gas else None
 
 
 def _set_test_mode(p: Store, value: int) -> None:
@@ -302,9 +309,9 @@ def _listed() -> tuple[Setting, ...]:
             read=lambda p, s: p.get('GithubUsername') or '', write=_ssh_keys, input={'label': 'GitHub account', 'max': 39}),
     _toggle('ShowDebugInfo', 'developer', 'UI debug mode', 'Show touch locations and the UI frame rate.'),
 
-    Setting('TestMode', 'tests', 'Test', 'Only one at a time. It stays on until you turn it off.', CHOICE, PARKED,
+    Setting('TestMode', 'tests', 'Test', 'Only one at a time. It ends by itself after the drive, or when the comma restarts.', CHOICE, PARKED,
             options=((0, 'Off', 'openpilot drives as usual'), *((i, title, about) for i, (_, title, about) in enumerate(TEST_MODES, 1))),
-            read=lambda p, s: _test_mode(p), write=_set_test_mode, visible=_not_release,
+            read=lambda p, s: _test_mode(p), write=_set_test_mode, refuse=_no_test_mode, visible=_not_release,
             confirm='The car then moves by the test, not by openpilot. Use an empty, closed place, and stay ready to take over.',
             home=lambda p: f'{TEST_MODES[_test_mode(p) - 1][1]} is on. Turn it off before a normal drive' if _test_mode(p) else ''),
   )
@@ -431,6 +438,8 @@ class Settings:
       if reason is not None:
         raise Refused(423, 'locked', reason)
       self._check_type(s, value)
+      if (why := s.refuse(value, state)) is not None:
+        raise Refused(423, 'locked', why)
       current = self.value(s, state)
       if s.type != ACTION and (seen != current or type(seen) is not type(current)):
         raise Refused(409, 'changed', 'This was changed on the comma in the meantime')

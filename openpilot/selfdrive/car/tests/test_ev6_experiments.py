@@ -97,7 +97,7 @@ class TestChoices(OpenpilotTestCase):
       row = phone.write('EV6TestChoice', new, old, lambda: state)
       self.assertEqual(row['value'], new)
       self.assertEqual(self._on(), {self.choice.options[new - 1].key} if new else set())
-    self.assertEqual(row['options'][0], {'value': 0, 'label': 'Off'})
+    self.assertEqual(row['options'][0], {'value': 0, 'label': 'Off', 'help': 'None of these'})
 
   def test_what_the_screen_says(self):
     cap, shake = self.choice.options[0], self.choice.options[1]

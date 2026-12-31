@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from openpilot.common.basedir import BASEDIR
-from openpilot.system.companion.settings_list import ACTION, NOT_SHARED, READONLY, SECTIONS, TEST_MODES, SPEED_MAX_KPH, SPEED_MIN_KPH, TEXT, settings, switches_on_pages
+from openpilot.system.companion.settings_list import (ACTION, NOT_SHARED, READONLY, SECTIONS, SPEED_MAX_KPH, SPEED_MIN_KPH, TEST_MODES, TEXT,
+                                                         settings, switches_on_pages)
 
 PAGES = Path(BASEDIR) / 'openpilot/selfdrive/ui/mici/layouts/settings'
 SHARED_PAGES = ('driving.py', 'experiments.py', 'jetlink.py', 'developer.py', 'device/device_layout.py', 'software.py', 'network/network_layout.py')

@@ -199,6 +199,12 @@ class TestSettings(CompanionCase):
     self.assertEqual(self.put('TestMode', 4, 0)[0], 400)
     self.assertEqual(self.put('JoystickDebugMode', True, False)[0], 404)
 
+  def test_the_gas_and_brake_test_needs_openpilot_on_gas_and_brakes(self):
+    self.daemon.step(dataclasses.replace(PARKED_STATE, longitudinal=False))
+    self.assertEqual(self.put('TestMode', 2, 0)[0], 423)
+    self.assertFalse(self.params.get_bool('LongitudinalManeuverMode'))
+    self.assertEqual(self.put('TestMode', 3, 0)[0], 200)
+
   def test_text(self):
     self.assertEqual(self.put('GsmApn', ' fast.t-mobile.com ', '')[1]['row']['value'], 'fast.t-mobile.com')
     self.assertEqual(self.put('GsmApn', '', 'fast.t-mobile.com')[0], 200)
