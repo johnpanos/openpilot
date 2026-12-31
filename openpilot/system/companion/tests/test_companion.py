@@ -176,10 +176,71 @@ class TestSettings(CompanionCase):
         self.assertEqual(self.params.get_bool(key), not before if lock in ok else before)
         if lock not in ok:
           self.assertEqual(body['error'], 'locked')
-    self.daemon.step(PARKED_STATE)
-    for key in ('SshEnabled', 'AdbEnabled', 'JoystickDebugMode', 'LongitudinalManeuverMode', 'LateralManeuverMode'):
-      self.assertEqual(self.put(key, True, False)[0], 423)
-      self.assertFalse(self.params.get_bool(key))
+
+  def test_the_same_conditions_as_on_the_comma(self):
+    """John, Dec 31: everything the comma can change, the phone can too. No sooner than the comma would."""
+    for state, adb, ssh in ((ENGAGED, 423, 200), (DRIVING, 423, 200), (PARKED_STATE, 200, 200)):
+      self.daemon.step(state)
+      self.assertEqual(self.put('AdbEnabled', True, False)[0], adb, state.driving)
+      self.assertEqual(self.put('SshEnabled', True, False)[0], ssh, state.driving)
+      self.assertEqual(self.put('TestMode', 1, 0)[0], adb, state.driving)
+      for key in ('AdbEnabled', 'SshEnabled', 'JoystickDebugMode'):
+        self.params.put_bool(key, False)
+
+  def test_one_test_mode_at_a_time(self):
+    keys = [key for key, _, _ in settings_list.TEST_MODES]
+    self.assertNotIn('home', self.row('TestMode'))
+    seen = 0
+    for value in (1, 2, 3, 0):
+      self.assertEqual(self.put('TestMode', value, seen)[1]['row']['value'], value)
+      self.assertEqual([self.params.get_bool(k) for k in keys], [value == i for i in (1, 2, 3)])
+      self.assertEqual('home' in self.row('TestMode'), value > 0)
+      seen = value
+    self.assertEqual(self.put('TestMode', 4, 0)[0], 400)
+    self.assertEqual(self.put('JoystickDebugMode', True, False)[0], 404)
+
+  def test_text(self):
+    self.assertEqual(self.put('GsmApn', ' fast.t-mobile.com ', '')[1]['row']['value'], 'fast.t-mobile.com')
+    self.assertEqual(self.put('GsmApn', '', 'fast.t-mobile.com')[0], 200)
+    self.assertIsNone(self.params.get('GsmApn'))
+    for bad in (1, True, 'x' * 101, 'a\nb'):
+      self.assertEqual(self.put('GsmApn', bad, '')[0], 400, bad)
+
+  def test_ssh_keys(self):
+    for bad in ('../x', 'a b', '-a', 'a/b'):
+      with patch.object(settings_list.urllib.request, 'urlopen', side_effect=AssertionError('asked')):
+        self.assertEqual(self.put('GithubUsername', bad, '')[0], 400, bad)
+    with patch.object(settings_list.urllib.request, 'urlopen') as web:
+      web.return_value.__enter__.return_value.read.return_value = b''
+      self.assertEqual(self.put('GithubUsername', 'nobody', '')[1]['error'], 'no_keys')
+      self.assertIsNone(self.params.get('GithubUsername'))
+      web.return_value.__enter__.return_value.read.return_value = b'ssh-ed25519 AAAA\n'
+      self.assertEqual(self.put('GithubUsername', 'someone', '')[1]['row']['value'], 'someone')
+      self.assertEqual(self.params.get('GithubSshKeys'), 'ssh-ed25519 AAAA')
+    self.assertEqual(self.put('GithubUsername', '', 'someone')[0], 200)
+    self.assertIsNone(self.params.get('GithubSshKeys'))
+    self.assertNotIn('GithubSshKeys', str(self.p.call('GET', '/v1/settings')))
+
+  def test_branches_and_updates(self):
+    self.params.put('UpdaterAvailableBranches', 'one,two')
+    self.params.put('UpdaterTargetBranch', 'two')
+    self.assertEqual([o['value'] for o in self.row('UpdaterTargetBranch')['options']], ['two', 'one'])
+    with patch.object(settings_list.subprocess, 'Popen') as run:
+      self.assertEqual(self.put('UpdaterTargetBranch', 'one', 'two')[0], 200)
+      self.assertIn('-SIGUSR1', run.call_args[0][0])
+      self.assertEqual(self.put('UpdaterTargetBranch', 'three', 'one')[0], 400)
+      self.assertEqual(self.put('DownloadUpdate', True, None)[0], 200)
+      self.assertIn('-SIGHUP', run.call_args[0][0])
+
+  def test_a_new_switch_on_a_page_appears_by_itself(self):
+    with patch.object(settings_list, 'switches_on_pages', return_value=(('device', 'BrandNew', 'brand new', 'Does things.'),)):
+      row = self.row('BrandNew')
+      self.assertEqual((row['title'], row['section'], row['help'], row['type']), ('Brand new', 'device', 'Does things.', 'toggle'))
+
+  def test_every_page_says_how_it_looks(self):
+    sections = self.p.call('GET', '/v1/settings')[1]['sections']
+    self.assertEqual(sections[0]['id'], 'experiments')
+    self.assertTrue(all(s['icon'] for s in sections))
 
   def test_unknown_state_counts_as_engaged(self):
     self.daemon.holder = self.daemon.service.holder = StateHolder()
@@ -187,7 +248,7 @@ class TestSettings(CompanionCase):
     self.assertEqual(self.p.call('GET', '/v1/status')[1]['hold'], 'driving')
 
   def test_unlisted_keys_are_never_written(self):
-    for key in ('SecOCKey', 'DoUninstall', 'GithubSshKeys', 'EV6Nonsense', '..%2F..%2Fetc%2Fpasswd', 'AlphaLongitudinalEnabled'):
+    for key in ('SecOCKey', 'GithubSshKeys', 'EV6Nonsense', '..%2F..%2Fetc%2Fpasswd', 'AlphaLongitudinalEnabled'):
       self.assertEqual(self.put(key, True, False)[0], 404)
     self.assertEqual({p.name for p in (self.dir / 'params').iterdir()}, set())
 
