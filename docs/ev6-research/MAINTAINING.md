@@ -4,7 +4,6 @@ All EV6 work lives in one branch. New ideas go in it behind a switch, not on a b
 
 ## Experiments
 Settings > experiments. All start off. They can be changed while openpilot is not engaged, with the car on or off, and are locked while it is engaged. The page shows what the drive really uses. A recording has an `ev6_experiments` line in logMessage (rlog) at the start, at every change and twice a minute: use that to tell what was on, not initData, which has the start only.
-Every recording stores them at its start (initData), so a drive always shows what was on.
 
 | Switch | Setting | Off means |
 |---|---|---|
@@ -13,16 +12,23 @@ Every recording stores them at its start (initData), so a drive always shows wha
 | Wheel sensor steering | EV6StrongSteering (name kept from a removed switch) | The driven boost |
 | Hands-off strength | EV6SpeedLimit (name kept from a removed switch) | Strength up to 0.85, 0.95 on the freeway |
 | Steadier stops | EV6SteadyStops | The model's own braking |
+| Raw steering test | None: a choice in memory, off at every start | openpilot's own steering, bit for bit |
+
+The raw test isn't a saved setting on purpose, so a restart can never bring it back. It sends planned steering straight to the car:
+read `openpilot/tools/raw_steering/README.md` before using it. A run ignores the steering switches above.
 
 Any mix may be on: the panda accepts all sixteen steering combinations. Drive a new one alone first.
 
 **Adding one:** a line in `selfdrive/car/ev6_experiments.py`, a key in `params_keys.h`, code that does nothing when it is
 off, and a test that proves that. When it has proven itself, make it the default and delete the switch.
 
-**No switch:** bug fixes (star button, cruise echo, startup), and anything needing a different panda limit.
+**No switch:** bug fixes (star button, cruise echo, startup), the phone link (pairing, status, settings and copying drives; it doesn't drive), and anything needing a different panda limit.
 
 **Can't be switched:** the upstream base, AGNOS, the panda firmware, the Jetlink version, the driving model that ships
-with the base, and the shape of messages and settings. Those change for everyone who installs the branch.
+with the base, and the shape of messages and settings. Those change for everyone who installs the branch, and the comma has to compile after them.
+
+**Waiting:** the Jetlink alerts (big model ready, lost, driving) merge cleanly, but add message types. They go in with the next change that
+needs compiling anyway.
 
 ## Rebasing
 Follow upstream's **releases**, not its development code. The base is 1.0, with opendbc at the commit it pins. When a release
