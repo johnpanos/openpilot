@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from opendbc.car.hyundai.ev6_experiments import SteeringExperiments
 from opendbc.car.hyundai.tests.test_ev6_long_lateral import make_cc, make_cs, wind_lateral
@@ -14,7 +15,7 @@ from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.car import ev6_experiments
 from openpilot.selfdrive.car.ev6_experiments import (EXPERIMENTS, LOG_S, STALE_S, LiveSwitches, apply_steering, read_active,
                                                     read_steering, steering_keys)
-from openpilot.selfdrive.ui.mici.layouts.settings.experiments import active_text
+from openpilot.selfdrive.ui.mici.layouts.settings.experiments import active_text, choice_text
 
 
 def car():
@@ -42,6 +43,75 @@ class TestEV6Experiments(OpenpilotTestCase):
   def test_other_cars_are_left_alone(self):
     for CC in (None, SimpleNamespace(), SimpleNamespace(wind_lateral=None)):
       self.assertIsNone(apply_steering(SimpleNamespace(CC=CC), Params()))
+
+
+class TestChoices(OpenpilotTestCase):
+  """No experiments exclude each other today, so these group some as if they did."""
+
+  def setUp(self):
+    super().setUp()
+    three = (ev6_experiments.COMMAND_CAP, ev6_experiments.TORQUE_FILTER, ev6_experiments.STEADY_STOPS)
+    self.choice = ev6_experiments.Choice('EV6TestChoice', 'some choice', 'For a test.', three)
+    patcher = patch.object(ev6_experiments, 'CHOICES', (self.choice,))
+    patcher.start()
+    self.addCleanup(patcher.stop)
+    self.params = Params()
+
+  def _on(self):
+    return {e.key for e in EXPERIMENTS if ev6_experiments.enabled(e, self.params)}
+
+  def test_every_combination_of_saved_settings(self):
+    for saved in itertools.product((False, True), repeat=len(EXPERIMENTS)):
+      for e, on in zip(EXPERIMENTS, saved, strict=True):
+        self.params.put_bool(e.key, on, block=True)
+      wanted = {e.key for e, on in zip(EXPERIMENTS, saved, strict=True) if on}
+      group = {e.key for e in self.choice.options}
+      expected = wanted if len(wanted & group) < 2 else wanted - group  # two rivals: neither, as driven. The rest are untouched
+      self.assertEqual(self._on(), expected)
+      used = steering_keys(read_steering(self.params))
+      self.assertEqual({k for k, on in used.items() if on}, expected - {ev6_experiments.STEADY_STOPS.key})
+      self.assertEqual(ev6_experiments.chosen(self.choice, self.params), 0 if len(wanted & group) != 1 else
+                       [e.key for e in self.choice.options].index(*(wanted & group)) + 1)
+
+  def test_no_moment_has_two_on(self):
+    seen, real = [], self.params
+    def put_bool(key, value, block=False):
+      real.put_bool(key, value, block=True)
+      seen.append(sum(real.get_bool(e.key) for e in self.choice.options))
+    store = SimpleNamespace(put_bool=put_bool, get_bool=real.get_bool)
+    for a, b in itertools.product(range(4), repeat=2):
+      ev6_experiments.choose(self.choice, a, store)
+      ev6_experiments.choose(self.choice, b, store)
+      self.assertEqual(ev6_experiments.chosen(self.choice, real), b)
+    self.assertLessEqual(max(seen), 1)
+
+  def test_the_phone_gets_one_choice_and_the_comma_applies_it(self):
+    from openpilot.system.companion.settings_list import Settings, settings
+    from openpilot.system.companion.state import CommaState
+    keys = [s.key for s in settings()]
+    self.assertIn('EV6TestChoice', keys)
+    self.assertFalse({e.key for e in self.choice.options} & set(keys))  # not as switches too
+    state = CommaState(started=False, engaged=False)
+    phone = Settings(self.params)
+    for old, new in ((0, 2), (2, 1), (1, 3), (3, 0)):
+      row = phone.write('EV6TestChoice', new, old, lambda: state)
+      self.assertEqual(row['value'], new)
+      self.assertEqual(self._on(), {self.choice.options[new - 1].key} if new else set())
+    self.assertEqual(row['options'][0], {'value': 0, 'label': 'Off'})
+
+  def test_what_the_screen_says(self):
+    cap, shake = self.choice.options[0], self.choice.options[1]
+    self.assertEqual(choice_text(self.choice, False, 0, {}), 'off')
+    self.assertEqual(choice_text(self.choice, False, 1, {}), cap.title)
+    self.assertEqual(choice_text(self.choice, True, 1, {cap.key: True, shake.key: False}), cap.title)
+    self.assertEqual(choice_text(self.choice, True, 1, {cap.key: False, shake.key: True}), f'{cap.title} when not engaged, now {shake.title}')
+
+  def test_the_real_choices_are_sound(self):
+    patch.stopall()
+    options = [e for c in ev6_experiments.CHOICES for e in c.options]
+    self.assertEqual(len(set(options)), len(options))  # in one choice at most
+    self.assertTrue(set(options) <= set(EXPERIMENTS))
+    self.assertTrue(all(len(c.options) > 1 and not Params().check_key(c.key) for c in ev6_experiments.CHOICES))
 
 
 class TestLiveSwitches(OpenpilotTestCase):

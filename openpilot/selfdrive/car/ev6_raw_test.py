@@ -15,6 +15,7 @@ from opendbc.car import structs
 from opendbc.car.hyundai.ev6_raw_steering import RawSteering
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.car.ev6_experiments import raw_test_rival
 
 START_BUTTON = structs.CarState.ButtonEvent.Type.altButton2  # the star button on the wheel
 CHOICE = Path('/dev/shm/ev6_raw_steering')
@@ -127,10 +128,10 @@ class RawTestHost:
       self.pm.send('lateralManeuverPlan', messaging.new_message('lateralManeuverPlan'))
 
   def _take(self, name: str | None) -> None:
+    if name is not None and raw_test_rival(self.params) is not None:
+      choose(None)
+      name = None
     if name == (self.raw.suite_name if self.raw is not None else None):
-      return
-    if name is not None and (self.params.get_bool('LateralManeuverMode') or self.params.get_bool('LongitudinalManeuverMode')):
-      choose(None)  # those modes use the same messages
       return
     if self.raw is None:
       self.raw = RawSteering(self.lateral.VM, self.lateral.params)

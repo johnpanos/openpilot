@@ -223,7 +223,7 @@ class TestSettings(CompanionCase):
 
   def test_new_experiment_appears_by_itself(self):
     new = ev6_experiments.Experiment('EV6Brandnew', 'brand new', 'A test.')
-    with patch.object(settings_list, 'EXPERIMENTS', (*ev6_experiments.EXPERIMENTS, new)):
+    with patch.object(ev6_experiments, 'EXPERIMENTS', (*ev6_experiments.EXPERIMENTS, new)):
       row = self.row('EV6Brandnew')
       self.assertEqual((row['title'], row['section'], row['lock']), ('Brand new', 'experiments', 'not_engaged'))
       self.assertEqual(self.put('EV6Brandnew', True, False)[0], 200)

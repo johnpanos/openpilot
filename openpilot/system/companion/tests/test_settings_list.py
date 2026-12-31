@@ -40,7 +40,7 @@ class TestSettingsList(unittest.TestCase):
     for s in rows:
       self.assertIn(s.section, {i for i, _ in SECTIONS})
       self.assertEqual(s.type == ACTION, s.run is not None)
-      self.assertEqual(s.type == READONLY, s.read is not None)
+      self.assertEqual(s.type == READONLY, s.read is not None and s.write is None)
       self.assertTrue(s.type != ACTION or s.confirm, 'an action asks first')
 
   def test_speed_limits_are_the_cars(self):

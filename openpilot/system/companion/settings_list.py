@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from openpilot.selfdrive.car.ev6_experiments import EXPERIMENTS
+from openpilot.selfdrive.car import ev6_experiments
 from openpilot.system.companion.state import CommaState
 
 ANY_TIME, NOT_ENGAGED, PARKED, COMMA_ONLY = 'any_time', 'not_engaged', 'parked', 'comma_only'
@@ -57,6 +57,7 @@ class Setting:
   visible: Callable[[CommaState], bool] = lambda s: True
   read: Callable[[Store, CommaState], Any] | None = None
   run: Callable[[Store], None] | None = None
+  write: Callable[[Store, Any], None] | None = None  # for a setting that is more than one saved key
 
 
 def _toggle(key: str, section: str, title: str, help_: str, lock: str = ANY_TIME, **kw) -> Setting:
@@ -81,6 +82,18 @@ def _not_release(s: CommaState) -> bool:
   return not s.release
 
 
+def _experiments() -> tuple[Setting, ...]:
+  """A switch each, except those that exclude each other: they are one choice, by the comma's own rules."""
+  def choice(c: ev6_experiments.Choice) -> Setting:
+    return Setting(c.key, 'experiments', c.title[:1].upper() + c.title[1:], c.description + ' Only one can be on.', CHOICE, NOT_ENGAGED,
+                   options=((0, 'Off'), *((i, e.title[:1].upper() + e.title[1:]) for i, e in enumerate(c.options, 1))),
+                   read=lambda p, s: ev6_experiments.chosen(c, p), write=lambda p, v: ev6_experiments.choose(c, v, p))
+  grouped = [e for c in ev6_experiments.CHOICES for e in c.options]
+  return (*(choice(c) for c in ev6_experiments.CHOICES),
+          *(_toggle(e.key, 'experiments', e.title[:1].upper() + e.title[1:], e.description, NOT_ENGAGED)
+            for e in ev6_experiments.EXPERIMENTS if e not in grouped))
+
+
 def settings() -> tuple[Setting, ...]:
   return (
     Setting('LongitudinalPersonality', 'driving', 'Driving personality',
@@ -98,7 +111,7 @@ def settings() -> tuple[Setting, ...]:
             "Enable to use openpilot driver assistance. Disable to use your car's stock driver assistance.", NOT_ENGAGED,
             restart=True),
 
-    *(_toggle(e.key, 'experiments', e.title[:1].upper() + e.title[1:], e.description, NOT_ENGAGED) for e in EXPERIMENTS),
+    *_experiments(),
 
     _toggle('IsMetric', 'device', 'Use metric units', 'Show speeds in km/h instead of mph.'),
     _toggle('RecordFront', 'device', 'Record and upload cabin camera',
@@ -259,7 +272,9 @@ class Settings:
         assert s.run is not None
         s.run(self.params)
       elif value != current:
-        if s.type == TOGGLE:
+        if s.write is not None:
+          s.write(self.params, value)
+        elif s.type == TOGGLE:
           self.params.put_bool(key, value, block=True)
         elif s.type == NUMBER:
           self.params.put(key, round(value / self._speed()[0]), block=True)

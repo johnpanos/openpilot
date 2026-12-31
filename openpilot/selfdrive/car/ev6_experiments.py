@@ -7,6 +7,9 @@ logMessage, at the start, at every change and twice a minute. initData has the s
 belong here, and neither does anything that needs a different panda limit.
 
 To add one: a line here, a key in params_keys.h, and the code that asks enabled().
+
+Experiments that can't run together go in one Choice. The comma's page and the phone then show one setting with an Off, and
+enabled() never says yes to two of them, wherever the settings came from.
 """
 import json
 import os
@@ -46,8 +49,55 @@ STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
 EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS)
 
 
+@dataclass(frozen=True)
+class Choice:
+  """Experiments of which at most one can be on, because the code or the car can't do two. Not for 'untested together'."""
+  key: str     # its name for the phone; not a saved setting
+  title: str
+  description: str
+  options: tuple[Experiment, ...]
+
+
+# None of today's experiments excludes another: MAINTAINING.md has every pair
+CHOICES: tuple[Choice, ...] = ()
+
+# The raw steering test (ev6_raw_test.py) can't run with these: they send the same messages, or replace controlsd
+RAW_TEST_RIVALS = (('JoystickDebugMode', 'joystick mode'), ('LateralManeuverMode', 'lateral maneuvers'),
+                   ('LongitudinalManeuverMode', 'longitudinal maneuvers'))
+
+
+def rivals(experiment: Experiment) -> tuple[Experiment, ...]:
+  return tuple(o for c in CHOICES if experiment in c.options for o in c.options if o != experiment)
+
+
 def enabled(experiment: Experiment, params) -> bool:
-  return params.get_bool(experiment.key)
+  """What a drive may use. If two that exclude each other are both saved as on, neither is: that is the driven behavior."""
+  return params.get_bool(experiment.key) and not any(params.get_bool(r.key) for r in rivals(experiment))
+
+
+def set_experiment(experiment: Experiment, on: bool, params) -> None:
+  """Rivals go off first. A reader, or a power cut, in between finds the driven behavior and never two at once."""
+  if on:
+    for r in rivals(experiment):
+      params.put_bool(r.key, False, block=True)
+  params.put_bool(experiment.key, on, block=True)
+
+
+def chosen(choice: Choice, params) -> int:
+  """0 for off, else the option's place. Off when two are saved as on."""
+  return next((i for i, e in enumerate(choice.options, 1) if enabled(e, params)), 0)
+
+
+def choose(choice: Choice, option: int, params) -> None:
+  if option:
+    set_experiment(choice.options[option - 1], True, params)
+  else:
+    for e in choice.options:
+      params.put_bool(e.key, False, block=True)
+
+
+def raw_test_rival(params) -> str | None:
+  return next((name for key, name in RAW_TEST_RIVALS if params.get_bool(key)), None)
 
 
 def read_steering(params) -> SteeringExperiments:

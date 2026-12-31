@@ -13,6 +13,11 @@ from openpilot.selfdrive.car import ev6_raw_test
 from openpilot.selfdrive.car.ev6_raw_test import START_BUTTON, SUITES, RawTestHost, choose, chosen, lane_room
 
 
+def ev6_raw_test_rivals():
+  from openpilot.selfdrive.car.ev6_experiments import RAW_TEST_RIVALS
+  return RAW_TEST_RIVALS
+
+
 def model(left=-1.8, right=1.8, prob=0.9):
   line = lambda y: SimpleNamespace(y=[y])  # noqa: E731
   return SimpleNamespace(laneLines=[line(-5), line(left), line(right), line(5)], laneLineProbs=[0.1, prob, prob, 0.1])
@@ -103,6 +108,20 @@ class TestRawTestHost(OpenpilotTestCase):
     self.assertIsNone(self.lateral.raw)
     self._step(200)
     self.assertTrue(self._step(1, engaged=True))
+
+  def test_modes_that_exclude_it_end_it(self):
+    for key, _ in ev6_raw_test_rivals():
+      choose('lot-size')
+      self._step(60)
+      self.assertIsNotNone(self.lateral.raw)
+      self.host.params = SimpleNamespace(get_bool=lambda k, on=key: k == on)
+      self._step(60)
+      self.assertIsNone(self.lateral.raw, key)
+      self.assertIsNone(chosen())
+      choose('lot-size')
+      self._step(60)
+      self.assertIsNone(self.lateral.raw, key)
+      self.host.params = SimpleNamespace(get_bool=lambda k: False)
 
   def test_lane_room(self):
     self.assertAlmostEqual(lane_room(model()), 0.85)
