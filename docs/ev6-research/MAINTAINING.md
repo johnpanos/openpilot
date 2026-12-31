@@ -11,9 +11,10 @@ Every recording stores them at its start (initData), so a drive always shows wha
 | Steering speed cap | EV6CommandCap | Up to 500 deg/s, as driven |
 | Steering shake filter | EV6TorqueFilter | Raw torque sensor, as driven |
 | Wheel sensor steering | EV6StrongSteering (name kept from a removed switch) | The driven boost |
+| Hands-off strength | EV6SpeedLimit (name kept from a removed switch) | Strength up to 0.85, 0.95 on the freeway |
 | Steadier stops | EV6SteadyStops | The model's own braking |
 
-Any mix may be on: the panda accepts all eight steering combinations. Drive a new one alone first.
+Any mix may be on: the panda accepts all sixteen steering combinations. Drive a new one alone first.
 
 **Adding one:** a line in `selfdrive/car/ev6_experiments.py`, a key in `params_keys.h`, code that does nothing when it is
 off, and a test that proves that. When it has proven itself, make it the default and delete the switch.

@@ -22,6 +22,10 @@ class Experiment:
 WHEEL_CORRECTION = Experiment("EV6StrongSteering", "wheel sensor steering",
                               "Above 22 mph, checks the wheel's own angle sensor and slowly corrects the steering to match the driving model. " +
                               "Replaces the fixed boost. Pauses when it feels a hand. Never driven.")
+# Uses the setting of the removed speed limit cap, for the same reason
+HANDS_OFF_STRENGTH = Experiment("EV6SpeedLimit", "hands-off strength",
+                                "Above 22 mph, slowly raises steering strength to 95% while no hand is on the wheel. " +
+                                "With a hand on, the strength is as before. Never driven below 45 mph.")
 COMMAND_CAP = Experiment("EV6CommandCap", "steering speed cap",
                          "Moves the wheel at most 220 degrees a second, in even steps. Aims to stop the brief steering dropouts in tight turns. Never driven.")
 TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
@@ -29,7 +33,7 @@ TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
 STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
                           "Brakes evenly to a stop the driving model has planned, with no car ahead. Never driven.")
 
-EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, STEADY_STOPS)
+EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS)
 
 
 def enabled(experiment: Experiment, params) -> bool:
@@ -42,5 +46,6 @@ def apply_steering(CI, params) -> SteeringExperiments | None:
   if lateral is None:
     return None
   lateral.experiments = SteeringExperiments(command_cap=enabled(COMMAND_CAP, params), wheel_correction=enabled(WHEEL_CORRECTION, params),
+                                            hands_off_strength=enabled(HANDS_OFF_STRENGTH, params),
                                             torque_filter=enabled(TORQUE_FILTER, params))
   return lateral.experiments
