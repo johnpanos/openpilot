@@ -12,7 +12,6 @@ Every recording stores them at its start (initData), so a drive always shows wha
 | Steering shake filter | EV6TorqueFilter | Raw torque sensor, as driven |
 | Wheel sensor steering | EV6StrongSteering (name kept from a removed switch) | The driven boost |
 | Steadier stops | EV6SteadyStops | The model's own braking |
-| Speed limit cap | EV6SpeedLimit | Set speed untouched |
 
 Any mix may be on: the panda accepts all eight steering combinations. Drive a new one alone first.
 

@@ -28,10 +28,8 @@ TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
                            "Keeps sensor shake from weakening the steering below 45 mph. A light touch may take longer to register. Never driven.")
 STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
                           "Brakes evenly to a stop the driving model has planned, with no car ahead. Never driven.")
-SPEED_LIMIT = Experiment("EV6SpeedLimit", "speed limit cap",
-                         "Caps the set speed at the limit the car's camera reads. Never raises it. Never driven.")
 
-EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, STEADY_STOPS, SPEED_LIMIT)
+EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, STEADY_STOPS)
 
 
 def enabled(experiment: Experiment, params) -> bool:

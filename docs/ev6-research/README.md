@@ -16,7 +16,6 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | Torque-sensor shake filter | EV6TorqueFilter | Replayed on recordings, never driven |
 | Wheel sensor steering, in place of the boost from 25 mph | EV6StrongSteering | Replayed on recordings, never driven |
 | Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
-| Speed limit cap | EV6SpeedLimit | Tests only |
 | Star button fix, cruise fix | None, bug fixes | Tests only |
 | Jetlink 0.12.0 | None | Never run on the comma. Reads the model files of 1.0 and of the next release |
 | Updater no longer rebuilds when nothing is new | None | Tests only |
