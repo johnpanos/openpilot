@@ -1,7 +1,8 @@
 import time
 
 from openpilot.selfdrive.car.ev6_experiments import EXPERIMENTS, read_active
-from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
+from openpilot.selfdrive.car import ev6_raw_test
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigParamControl
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.widgets.scroller import NavScroller
 
@@ -31,11 +32,21 @@ class ExperimentsLayoutMici(NavScroller):
       toggle = BigParamControl(experiment.title, experiment.key, description=experiment.description + "\nChange it while openpilot is not engaged.")
       toggle.set_enabled(lambda: not ui_state.engaged)
       self._toggles.append((experiment.key, toggle))
-    self._scroller.add_widgets([toggle for _, toggle in self._toggles])
+    self._raw_btn = BigButton("raw steering test", "off", description="Sends planned steering straight to the car and records it. " +
+                              "Each tap picks the next test. Choose it with the car on and openpilot not engaged. The star button starts it. " +
+                              "A hand, the brake or the star button stops it. Off again at the next start.")
+    self._raw_btn.set_click_callback(self._next_raw_test)
+    self._raw_btn.set_enabled(lambda: ui_state.started and not ui_state.engaged)
+    self._scroller.add_widgets([toggle for _, toggle in self._toggles] + [self._raw_btn])
     ui_state.add_settings_changed_callback(self._refresh)
+
+  def _next_raw_test(self):
+    names = [None, *ev6_raw_test.SUITES]
+    ev6_raw_test.choose(names[(names.index(ev6_raw_test.chosen()) + 1) % len(names)])
 
   def _update_state(self):
     super()._update_state()
+    self._raw_btn.set_value(ev6_raw_test.SUITES.get(ev6_raw_test.chosen(), "off"))
     now = time.monotonic()
     if now < self._next_t:
       return

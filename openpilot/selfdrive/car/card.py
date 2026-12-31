@@ -20,7 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
-from openpilot.selfdrive.car import ev6_experiments, ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
+from openpilot.selfdrive.car import ev6_experiments, ev6_raw_test, ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
 
 REPLAY = "REPLAY" in os.environ
 
@@ -117,6 +117,9 @@ class Car:
     steering = ev6_experiments.apply_steering(self.CI, self.params)
     self.ev6_switches = None if steering is None or REPLAY else ev6_experiments.LiveSwitches(
       'card', steering, lambda: ev6_experiments.read_steering(self.params), ev6_experiments.steering_keys)
+
+    # EV6 only: the raw steering test. Off until a test is chosen with the car on, and off again at the next start
+    self.ev6_raw = None if REPLAY else ev6_raw_test.RawTestHost.create(self.CI)
 
     self.CP.alternativeExperience = 0
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
@@ -272,8 +275,14 @@ class Car:
     if self.ev6_switches is not None and self.ev6_switches.step(self.sm['carControl'].enabled):
       ev6_experiments.set_steering(self.CI, self.ev6_switches.active)
 
+    if self.ev6_raw is not None:
+      self.ev6_raw.before(CS, self.sm['carControl'].enabled)
+
     if not self.CP.passive and initialized:
       self.controls_update(CS, self.sm['carControl'])
+
+    if self.ev6_raw is not None:
+      self.ev6_raw.after()
 
     self.initialized_prev = initialized
     self.CS_prev = CS
@@ -297,6 +306,7 @@ class Car:
     finally:
       if self.ev6 is not None:
         self.ev6.shutdown()
+      ev6_raw_test.choose(None)
       e.set()
       t.join()
 
