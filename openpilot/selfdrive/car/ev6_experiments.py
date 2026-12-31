@@ -18,8 +18,6 @@ class Experiment:
   description: str
 
 
-STRONG_STEERING = Experiment("EV6StrongSteering", "stronger steering",
-                             "Turns in more, with full strength from 40 mph. Never driven. The car may cut the inside of curves.")
 COMMAND_CAP = Experiment("EV6CommandCap", "steering speed cap",
                          "Moves the wheel at most 220 degrees a second, in even steps. Aims to stop the brief steering dropouts in tight turns. Never driven.")
 TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
@@ -29,7 +27,7 @@ STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
 SPEED_LIMIT = Experiment("EV6SpeedLimit", "speed limit cap",
                          "Caps the set speed at the limit the car's camera reads. Never raises it. Never driven.")
 
-EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, STRONG_STEERING, STEADY_STOPS, SPEED_LIMIT)
+EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, STEADY_STOPS, SPEED_LIMIT)
 
 
 def enabled(experiment: Experiment, params) -> bool:
@@ -41,6 +39,5 @@ def apply_steering(CI, params) -> SteeringExperiments | None:
   lateral = getattr(CI.CC, 'wind_lateral', None)
   if lateral is None:
     return None
-  lateral.experiments = SteeringExperiments(strong_steering=enabled(STRONG_STEERING, params), command_cap=enabled(COMMAND_CAP, params),
-                                            torque_filter=enabled(TORQUE_FILTER, params))
+  lateral.experiments = SteeringExperiments(command_cap=enabled(COMMAND_CAP, params), torque_filter=enabled(TORQUE_FILTER, params))
   return lateral.experiments
