@@ -3,7 +3,7 @@
 All EV6 work lives in one branch. New ideas go in it behind a switch, not on a branch of their own.
 
 ## Experiments
-Settings > experiments. All start off. They are read once when a drive starts and can only be changed with the car off.
+Settings > experiments. All start off. They can be changed while openpilot is not engaged, with the car on or off, and are locked while it is engaged. The page shows what the drive really uses. A recording has an `ev6_experiments` line in logMessage (rlog) at the start, at every change and twice a minute: use that to tell what was on, not initData, which has the start only.
 Every recording stores them at its start (initData), so a drive always shows what was on.
 
 | Switch | Setting | Off means |

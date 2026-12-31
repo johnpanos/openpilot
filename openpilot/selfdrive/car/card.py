@@ -113,7 +113,10 @@ class Car:
       self.CI, self.CP = CI, CI.CP
       self.RI = RI
 
-    ev6_experiments.apply_steering(self.CI, self.params)  # EV6 only; read once per drive
+    # EV6 only. The switches can change during a drive, while openpilot is not engaged
+    steering = ev6_experiments.apply_steering(self.CI, self.params)
+    self.ev6_switches = None if steering is None or REPLAY else ev6_experiments.LiveSwitches(
+      'card', steering, lambda: ev6_experiments.read_steering(self.params), ev6_experiments.steering_keys)
 
     self.CP.alternativeExperience = 0
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
@@ -265,6 +268,10 @@ class Car:
 
     self.state_publish(CS, RD)
 
+    # the same carControl that steers below: a step is either not engaged and takes a switch, or engaged and doesn't
+    if self.ev6_switches is not None and self.ev6_switches.step(self.sm['carControl'].enabled):
+      ev6_experiments.set_steering(self.CI, self.ev6_switches.active)
+
     if not self.CP.passive and initialized:
       self.controls_update(CS, self.sm['carControl'])
 
@@ -282,6 +289,8 @@ class Car:
     t = threading.Thread(target=self.params_thread, args=(e, ))
     try:
       t.start()
+      if self.ev6_switches is not None:
+        self.ev6_switches.start()
       while True:
         self.step()
         self.rk.monitor_time()

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
+import os
+
 from opendbc.car.structs import car
 from openpilot.common.params import Params
 from openpilot.common.realtime import Priority, config_realtime_process
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.ldw import LaneDepartureWarning
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
+from openpilot.selfdrive.car import ev6_experiments
 import openpilot.cereal.messaging as messaging
+
+REPLAY = "REPLAY" in os.environ
 
 
 def main():
@@ -18,6 +23,12 @@ def main():
 
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
+  steady_stops = ev6_experiments.STEADY_STOPS
+  switches = None
+  if longitudinal_planner.can_steady_stops and not REPLAY:
+    switches = ev6_experiments.LiveSwitches('plannerd', longitudinal_planner.stop_point is not None,
+                                            lambda: ev6_experiments.enabled(steady_stops, params), lambda on: {steady_stops.key: on})
+    switches.start()
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance'])
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters'],
                            poll='modelV2')
@@ -25,6 +36,9 @@ def main():
   while True:
     sm.update()
     if sm.updated['modelV2']:
+      # both, so neither a late message nor the moment of engaging lets a switch through
+      if switches is not None and switches.step(sm['selfdriveState'].enabled or sm['carControl'].enabled):
+        longitudinal_planner.set_steady_stops(switches.active)
       longitudinal_planner.update(sm)
       longitudinal_planner.publish(sm, pm)
 

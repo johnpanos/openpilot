@@ -163,11 +163,13 @@ class TestSettings(CompanionCase):
     self.assertTrue((self.dir / 'runtime' / 'settings-changed').exists())
 
   def test_every_lock_is_checked_here(self):
-    keys = {settings_list.PARKED: 'EV6CommandCap', settings_list.NOT_ENGAGED: 'RecordAudio', settings_list.ANY_TIME: 'IsMetric'}
+    keys = (settings_list.NOT_ENGAGED, 'EV6CommandCap'), (settings_list.NOT_ENGAGED, 'RecordAudio'), (settings_list.ANY_TIME, 'IsMetric')
     for state in (PARKED_STATE, DRIVING, ENGAGED):
       ok = allowed_for(state)
       self.daemon.step(state)
-      for lock, key in keys.items():
+      status, _ = self.put('JetlinkLink', 0, 0)
+      self.assertEqual(status, 200 if settings_list.PARKED in ok else 423, state.driving)
+      for lock, key in keys:
         before = self.params.get_bool(key)
         status, body = self.put(key, not before, before)
         self.assertEqual(status, 200 if lock in ok else 423, (state.driving, lock))
@@ -223,7 +225,7 @@ class TestSettings(CompanionCase):
     new = ev6_experiments.Experiment('EV6Brandnew', 'brand new', 'A test.')
     with patch.object(settings_list, 'EXPERIMENTS', (*ev6_experiments.EXPERIMENTS, new)):
       row = self.row('EV6Brandnew')
-      self.assertEqual((row['title'], row['section'], row['lock']), ('Brand new', 'experiments', 'parked'))
+      self.assertEqual((row['title'], row['section'], row['lock']), ('Brand new', 'experiments', 'not_engaged'))
       self.assertEqual(self.put('EV6Brandnew', True, False)[0], 200)
 
 

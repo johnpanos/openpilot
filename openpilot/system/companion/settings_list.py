@@ -98,7 +98,7 @@ def settings() -> tuple[Setting, ...]:
             "Enable to use openpilot driver assistance. Disable to use your car's stock driver assistance.", NOT_ENGAGED,
             restart=True),
 
-    *(_toggle(e.key, 'experiments', e.title[:1].upper() + e.title[1:], e.description, PARKED) for e in EXPERIMENTS),
+    *(_toggle(e.key, 'experiments', e.title[:1].upper() + e.title[1:], e.description, NOT_ENGAGED) for e in EXPERIMENTS),
 
     _toggle('IsMetric', 'device', 'Use metric units', 'Show speeds in km/h instead of mph.'),
     _toggle('RecordFront', 'device', 'Record and upload cabin camera',

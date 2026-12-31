@@ -1,13 +1,23 @@
 """One list of the EV6 experiments. Each is a saved setting, off by default, shown under settings > experiments.
 
-Settings are read once, when card and plannerd start for a drive, and the screen locks them while the car is on. Every
-recording stores all settings at its start (initData), so a drive always shows what was on. Bug fixes don't belong here,
-and neither does anything that needs a different panda limit.
+A switch can change while the car is on, as long as openpilot is not engaged. card and plannerd follow the settings, but
+take a new one only between two control steps without engagement (LiveSwitches), so nothing changes under an engaged drive.
+Each says what it really uses: to the screen through a file in memory, and to the recording as an "ev6_experiments" line in
+logMessage, at the start, at every change and twice a minute. initData has the settings of the start only. Bug fixes don't
+belong here, and neither does anything that needs a different panda limit.
 
 To add one: a line here, a key in params_keys.h, and the code that asks enabled().
 """
+import json
+import os
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
+from openpilot.common.realtime import drop_realtime
+from openpilot.common.swaglog import cloudlog
 from opendbc.car.hyundai.ev6_experiments import SteeringExperiments
 
 
@@ -40,12 +50,90 @@ def enabled(experiment: Experiment, params) -> bool:
   return params.get_bool(experiment.key)
 
 
+def read_steering(params) -> SteeringExperiments:
+  return SteeringExperiments(command_cap=enabled(COMMAND_CAP, params), wheel_correction=enabled(WHEEL_CORRECTION, params),
+                             hands_off_strength=enabled(HANDS_OFF_STRENGTH, params), torque_filter=enabled(TORQUE_FILTER, params))
+
+
+def steering_keys(on: SteeringExperiments) -> dict[str, bool]:
+  return {COMMAND_CAP.key: on.command_cap, TORQUE_FILTER.key: on.torque_filter, WHEEL_CORRECTION.key: on.wheel_correction,
+          HANDS_OFF_STRENGTH.key: on.hands_off_strength}
+
+
 def apply_steering(CI, params) -> SteeringExperiments | None:
   """Gives the car port its steering experiments. Does nothing on a car or profile without the EV6 long steering."""
-  lateral = getattr(CI.CC, 'wind_lateral', None)
-  if lateral is None:
-    return None
-  lateral.experiments = SteeringExperiments(command_cap=enabled(COMMAND_CAP, params), wheel_correction=enabled(WHEEL_CORRECTION, params),
-                                            hands_off_strength=enabled(HANDS_OFF_STRENGTH, params),
-                                            torque_filter=enabled(TORQUE_FILTER, params))
-  return lateral.experiments
+  return set_steering(CI, read_steering(params)) if getattr(CI.CC, 'wind_lateral', None) is not None else None
+
+
+def set_steering(CI, on: SteeringExperiments) -> SteeringExperiments:
+  CI.CC.wind_lateral.experiments = on
+  return on
+
+
+ACTIVE_DIR = Path('/dev/shm/ev6_experiments')
+READ_S, SAY_S, LOG_S = 0.1, 1.0, 30.0
+STALE_S = 5.0  # a process that has said nothing for this long is not running
+
+
+class LiveSwitches[T]:
+  """One driving process's experiments. A thread follows the settings and reports; the control loop only compares two values."""
+
+  def __init__(self, process: str, active: T, read: Callable[[], T], keys: Callable[[T], dict[str, bool]], directory: Path = ACTIVE_DIR,
+               clock: Callable[[], float] = time.monotonic):
+    self.active = active  # only the control loop changes it
+    self._wanted = active
+    self._process, self._read, self._keys, self._clock = process, read, keys, clock
+    self._path = directory / f'{process}.json'
+    self._said: dict[str, bool] | None = None
+    self._say_at = self._log_at = float('-inf')
+
+  def step(self, engaged: bool) -> bool:
+    """Called by the control loop before each step. True when self.active is new; never while engaged."""
+    wanted = self._wanted
+    if engaged or wanted == self.active:
+      return False
+    self.active = wanted
+    return True
+
+  def follow(self) -> None:
+    self._wanted = self._read()
+    now, keys = self._clock(), self._keys(self.active)
+    new = keys != self._said
+    if new or now - self._say_at >= SAY_S:
+      self._say_at = now
+      try:
+        self._path.parent.mkdir(exist_ok=True)
+        part = self._path.with_suffix('.part')
+        part.write_text(json.dumps({'t': now, 'active': keys}))
+        os.replace(part, self._path)
+      except OSError:
+        cloudlog.exception("ev6_experiments: the screen can't be told")
+    if new or now - self._log_at >= LOG_S:
+      self._log_at = now
+      cloudlog.event("ev6_experiments", process=self._process, active=keys, changed=new and self._said is not None)
+    self._said = keys
+
+  def _run(self) -> None:
+    drop_realtime()
+    while True:
+      try:
+        self.follow()
+      except Exception:
+        cloudlog.exception("ev6_experiments")
+      time.sleep(READ_S)
+
+  def start(self) -> None:
+    threading.Thread(target=self._run, name='ev6_experiments', daemon=True).start()
+
+
+def read_active(directory: Path = ACTIVE_DIR, clock: Callable[[], float] = time.monotonic) -> dict[str, bool]:
+  """What the driving processes really use now. Empty with the car off; without an experiment that this drive can't use."""
+  active: dict[str, bool] = {}
+  for process in ('card', 'plannerd'):
+    try:
+      said = json.loads((directory / f'{process}.json').read_text())
+      if 0.0 <= clock() - said['t'] < STALE_S:
+        active |= said['active']
+    except (OSError, ValueError, KeyError, TypeError):
+      pass
+  return active

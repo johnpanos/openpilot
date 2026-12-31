@@ -38,13 +38,14 @@ def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_
 class LongitudinalPlanner:
   def __init__(self, CP, init_v=0.0, init_a=0.0, dt=DT_MDL):
     self.CP = CP
+    self.dt = dt
     self.mpc = LongitudinalMpc(dt=dt)
     self.closer_stopped_gap_m = ev6_closer_stopped_gap_m(CP)  # EV6 Wind only; None keeps the stock STOP_DISTANCE
-    # EV6 Wind experiment, read once per drive
-    steady_stops = is_wind_long(CP) and ev6_experiments.enabled(ev6_experiments.STEADY_STOPS, Params())
-    self.stop_point = EV6StopPoint(dt) if steady_stops else None
+    # EV6 Wind experiment. plannerd may switch it later, while openpilot is not engaged
+    self.can_steady_stops = is_wind_long(CP)
+    self.stop_point: EV6StopPoint | None = None
+    self.set_steady_stops(ev6_experiments.enabled(ev6_experiments.STEADY_STOPS, Params()))
     self.fcw = False
-    self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
 
@@ -56,6 +57,9 @@ class LongitudinalPlanner:
     self.v_desired_trajectory = np.zeros(CONTROL_N)
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
+
+  def set_steady_stops(self, on: bool) -> None:
+    self.stop_point = EV6StopPoint(self.dt) if on and self.can_steady_stops else None
 
   def update(self, sm):
     v_ego = sm['carState'].vEgo
