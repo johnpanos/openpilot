@@ -306,7 +306,7 @@ def _listed() -> tuple[Setting, ...]:
             options=((0, 'Off', 'openpilot drives as usual'), *((i, title, about) for i, (_, title, about) in enumerate(TEST_MODES, 1))),
             read=lambda p, s: _test_mode(p), write=_set_test_mode, visible=_not_release,
             confirm='The car then moves by the test, not by openpilot. Use an empty, closed place, and stay ready to take over.',
-            home=lambda p: 'Turn it off before a normal drive' if _test_mode(p) else ''),
+            home=lambda p: f'{TEST_MODES[_test_mode(p) - 1][1]} is on. Turn it off before a normal drive' if _test_mode(p) else ''),
   )
 
 
