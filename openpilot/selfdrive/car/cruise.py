@@ -122,13 +122,16 @@ class VCruiseHelper:
         self.button_timers[b.type.raw] = 1 if b.pressed else 0
         self.button_change_states[b.type.raw] = {"standstill": CS.cruiseState.standstill, "enabled": enabled}
 
-  def initialize_v_cruise(self, CS, initial_speed: int) -> None:
+  def initialize_v_cruise(self, CS, initial_speed: int, speed_limit_kph: float | None = None) -> None:
+    """speed_limit_kph starts there instead, when given (an EV6 experiment). Resume keeps the last set speed either way."""
     # initializing is handled by the PCM
     if self.CP.pcmCruise:
       return
 
     if any(b.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for b in CS.buttonEvents) and self.v_cruise_initialized:
       self.v_cruise_kph = self.v_cruise_kph_last
+    elif speed_limit_kph is not None:
+      self.v_cruise_kph = float(np.clip(speed_limit_kph, V_CRUISE_MIN, V_CRUISE_MAX))
     else:
       self.v_cruise_kph = int(round(np.clip(max(CS.vEgo * CV.MS_TO_KPH, initial_speed), V_CRUISE_INITIAL, V_CRUISE_MAX)))
 

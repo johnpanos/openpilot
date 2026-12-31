@@ -16,7 +16,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from openpilot.common.realtime import drop_realtime
@@ -45,8 +45,12 @@ TORQUE_FILTER = Experiment("EV6TorqueFilter", "steering shake filter",
                            "Keeps sensor shake from weakening the steering below 45 mph. A light touch may take longer to register. Never driven.")
 STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
                           "Brakes evenly to a stop the driving model has planned, with no car ahead. Never driven.")
+# Uses the setting of the removed speed limit cap's offset, so a comma that already has it needs no compile
+LIMIT_START = Experiment("EV6SpeedLimitOffset", "start at the speed limit",
+                         "Engaging starts at the last speed limit the car's camera read, up to half a mile back. It can be faster than you " +
+                         "are driving. The screen shows it first. Once engaged it does nothing. Resume keeps your earlier speed. Never driven.")
 
-EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS)
+EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS, LIMIT_START)
 
 
 @dataclass(frozen=True)
@@ -110,6 +114,21 @@ def steering_keys(on: SteeringExperiments) -> dict[str, bool]:
           HANDS_OFF_STRENGTH.key: on.hands_off_strength}
 
 
+@dataclass(frozen=True)
+class CardExperiments:
+  """Everything card uses, so all of it changes in one step."""
+  steering: SteeringExperiments = field(default_factory=SteeringExperiments)
+  limit_start: bool = False
+
+
+def read_card(params) -> CardExperiments:
+  return CardExperiments(read_steering(params), enabled(LIMIT_START, params))
+
+
+def card_keys(on: CardExperiments) -> dict[str, bool]:
+  return steering_keys(on.steering) | {LIMIT_START.key: on.limit_start}
+
+
 def apply_steering(CI, params) -> SteeringExperiments | None:
   """Gives the car port its steering experiments. Does nothing on a car or profile without the EV6 long steering."""
   return set_steering(CI, read_steering(params)) if getattr(CI.CC, 'wind_lateral', None) is not None else None
@@ -129,12 +148,13 @@ class LiveSwitches[T]:
   """One driving process's experiments. A thread follows the settings and reports; the control loop only compares two values."""
 
   def __init__(self, process: str, active: T, read: Callable[[], T], keys: Callable[[T], dict[str, bool]], directory: Path = ACTIVE_DIR,
-               clock: Callable[[], float] = time.monotonic):
+               clock: Callable[[], float] = time.monotonic, start_kph: Callable[[], float | None] = lambda: None):
     self.active = active  # only the control loop changes it
     self._wanted = active
     self._process, self._read, self._keys, self._clock = process, read, keys, clock
     self._path = directory / f'{process}.json'
     self._said: dict[str, bool] | None = None
+    self._start_kph, self._said_start = start_kph, None
     self._say_at = self._log_at = float('-inf')
 
   def step(self, engaged: bool) -> bool:
@@ -148,20 +168,20 @@ class LiveSwitches[T]:
   def follow(self) -> None:
     self._wanted = self._read()
     now, keys = self._clock(), self._keys(self.active)
-    new = keys != self._said
-    if new or now - self._say_at >= SAY_S:
+    new, start = keys != self._said, self._start_kph()
+    if new or start != self._said_start or now - self._say_at >= SAY_S:
       self._say_at = now
       try:
         self._path.parent.mkdir(exist_ok=True)
         part = self._path.with_suffix('.part')
-        part.write_text(json.dumps({'t': now, 'active': keys}))
+        part.write_text(json.dumps({'t': now, 'active': keys, 'start_kph': start}))
         os.replace(part, self._path)
       except OSError:
         cloudlog.exception("ev6_experiments: the screen can't be told")
     if new or now - self._log_at >= LOG_S:
       self._log_at = now
       cloudlog.event("ev6_experiments", process=self._process, active=keys, changed=new and self._said is not None)
-    self._said = keys
+    self._said, self._said_start = keys, start
 
   def _run(self) -> None:
     drop_realtime()
@@ -187,3 +207,12 @@ def read_active(directory: Path = ACTIVE_DIR, clock: Callable[[], float] = time.
     except (OSError, ValueError, KeyError, TypeError):
       pass
   return active
+
+
+def read_start_kph(directory: Path = ACTIVE_DIR, clock: Callable[[], float] = time.monotonic) -> float | None:
+  """The speed that engaging would start at now, from card itself, or None for the usual one."""
+  try:
+    said = json.loads((directory / 'card.json').read_text())
+    return float(said['start_kph']) if said['active'].get(LIMIT_START.key) and 0.0 <= clock() - said['t'] < STALE_S else None
+  except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    return None

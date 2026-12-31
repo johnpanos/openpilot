@@ -3,6 +3,7 @@ import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
+from openpilot.selfdrive.car.ev6_experiments import read_start_kph
 from openpilot.selfdrive.ui.mici.onroad import DIMMED_ICON_ALPHA, glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import SHADOW_OFFSET, SHADOW_SIGMA
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
@@ -96,6 +97,8 @@ class HudRenderer(Widget):
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
+    self._start_kph: float | None = None  # EV6 experiment: where engaging would start
+    self._start_read_time: float = 0
     self._chestnut_fade_time: float = 0
 
     self._can_draw_top_icons = True
@@ -181,6 +184,7 @@ class HudRenderer(Widget):
 
     if self.is_cruise_set:
       self._draw_set_speed(rect)
+    self._draw_start_speed(rect)
 
     self._draw_model_source(rect)
 
@@ -258,6 +262,17 @@ class HudRenderer(Widget):
     set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(set_speed))
     _draw_text(self._font_display, set_speed_text, rl.Vector2(x + 13 + 4, y + 3 - 8 - 3 + 4), FONT_SIZES.set_speed, alpha, rect)
     _draw_text(self._font_semi_bold, tr("MAX"), rl.Vector2(x + 25, y + FONT_SIZES.set_speed - 7 + 4), FONT_SIZES.max_speed, alpha, rect)
+
+  def _draw_start_speed(self, rect: rl.Rectangle) -> None:
+    """Before engaging: the speed limit that openpilot would start at. Nothing unless that experiment is on."""
+    if rl.get_time() - self._start_read_time > 0.3:
+      self._start_read_time = rl.get_time()
+      self._start_kph = read_start_kph()
+    if self._engaged or self._start_kph is None or not self._can_draw_top_icons or self._set_speed_alpha > 1e-2:
+      return
+    speed = self._start_kph if ui_state.is_metric else self._start_kph * KM_TO_MILE
+    _draw_text(self._font_display, str(round(speed)), rl.Vector2(rect.x + 17, rect.y - 4), FONT_SIZES.set_speed, 0.65, rect)
+    _draw_text(self._font_semi_bold, tr("START AT"), rl.Vector2(rect.x + 25, rect.y + FONT_SIZES.set_speed - 3), FONT_SIZES.max_speed, 0.65, rect)
 
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:
     """Draw the current vehicle speed and unit."""

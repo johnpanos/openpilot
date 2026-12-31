@@ -20,6 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
+from openpilot.selfdrive.car.ev6_start_speed import StartSpeed
 from openpilot.selfdrive.car import ev6_experiments, ev6_raw_test, ev6_takeover  # EV6 HDA II (Wind) only; no-op for other cars
 
 REPLAY = "REPLAY" in os.environ
@@ -115,8 +116,10 @@ class Car:
 
     # EV6 only. The switches can change during a drive, while openpilot is not engaged
     steering = ev6_experiments.apply_steering(self.CI, self.params)
+    self.start_speed = StartSpeed()
     self.ev6_switches = None if steering is None or REPLAY else ev6_experiments.LiveSwitches(
-      'card', steering, lambda: ev6_experiments.read_steering(self.params), ev6_experiments.steering_keys)
+      'card', ev6_experiments.read_card(self.params), lambda: ev6_experiments.read_card(self.params), ev6_experiments.card_keys,
+      start_kph=lambda: self.start_speed.kph)
 
     # EV6 only: the raw steering test. Off until a test is chosen with the car on, and off again at the next start
     self.ev6_raw = None if REPLAY else ev6_raw_test.RawTestHost.create(self.CI)
@@ -200,16 +203,21 @@ class Car:
     if can_rcv_valid and REPLAY:
       self.can_log_mono_time = messaging.log_from_bytes(can_strs[0]).logMonoTime
 
+    self.start_speed.update(CS.cruiseState.speedLimit, CS.vEgo, DT_CTRL)
     self.v_cruise_helper.update_v_cruise(CS, self.sm['carControl'].enabled, self.is_metric)
     if self.sm['carControl'].enabled and not self.CC_prev.enabled:
       # Use CarState w/ buttons from the step selfdrived enables on
-      self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed)
+      self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed, self.start_kph())
 
     # TODO: mirror the carState.cruiseState struct?
     CS.vCruise = float(self.v_cruise_helper.v_cruise_kph)
     CS.vCruiseCluster = float(self.v_cruise_helper.v_cruise_cluster_kph)
 
     return CS, RD
+
+  def start_kph(self) -> float | None:
+    """The EV6 experiment's starting speed. None with it off, on other cars and without a recent limit."""
+    return self.start_speed.kph if self.ev6_switches is not None and self.ev6_switches.active.limit_start else None
 
   def state_publish(self, CS: car.CarState, RD: structs.RadarDataT | None):
     """carState and carParams publish loop"""
@@ -273,7 +281,7 @@ class Car:
 
     # the same carControl that steers below: a step is either not engaged and takes a switch, or engaged and doesn't
     if self.ev6_switches is not None and self.ev6_switches.step(self.sm['carControl'].enabled):
-      ev6_experiments.set_steering(self.CI, self.ev6_switches.active)
+      ev6_experiments.set_steering(self.CI, self.ev6_switches.active.steering)
 
     if self.ev6_raw is not None:
       self.ev6_raw.before(CS, self.sm['carControl'].enabled)
