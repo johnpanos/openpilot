@@ -237,6 +237,20 @@ class OpenpilotState:
                       metered=device.networkMetered, **self._slow)
 
 
+def wait_after_a_crash(stop: threading.Event, mark: Path = Path('/dev/shm/companiond-started'), pause_s: float = 30.0) -> None:
+  """The manager starts a dead process again at once. If the last start was moments ago, wait first: never a busy loop."""
+  try:
+    recent = time.monotonic() - float(mark.read_text()) < pause_s
+  except (OSError, ValueError):
+    recent = False
+  if recent:
+    stop.wait(pause_s)
+  try:
+    mark.write_text(str(time.monotonic()))
+  except OSError:
+    pass
+
+
 def main() -> None:
   from openpilot.common.hardware.hw import Paths
   from openpilot.common.params import Params
@@ -249,6 +263,9 @@ def main() -> None:
   signal.signal(signal.SIGTERM, lambda *_: stop.set())
   signal.signal(signal.SIGINT, lambda *_: stop.set())
 
+  wait_after_a_crash(stop)
+  if stop.is_set():
+    return
   params = Params()
   log_root = Path(Paths.log_root())
   source = OpenpilotState(params)
