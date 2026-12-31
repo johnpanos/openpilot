@@ -63,7 +63,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"IsMetric", {PERSISTENT, BOOL}},
     {"EV6CommandCap", {PERSISTENT, BOOL, "0"}},
     {"EV6SpeedLimit", {PERSISTENT, BOOL, "0"}},
-    {"EV6SpeedLimitOffset", {PERSISTENT, INT, "0"}},
     {"EV6SteadyStops", {PERSISTENT, BOOL, "0"}},
     {"EV6StrongSteering", {PERSISTENT, BOOL, "0"}},
     {"EV6TorqueFilter", {PERSISTENT, BOOL, "0"}},

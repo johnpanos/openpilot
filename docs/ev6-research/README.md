@@ -14,9 +14,9 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | EV6 support, takeover, USB drive recorder, phone models | None | Driven Dec 20-30 |
 | Steering speed cap, 220 deg/s, with a ramp | EV6CommandCap | Replayed on recordings, never driven |
 | Torque-sensor shake filter | EV6TorqueFilter | Replayed on recordings, never driven |
-| Stronger steering | EV6StrongSteering | Never driven. 18 of 20 deep line crossings were already on the inside |
+| Wheel sensor steering, in place of the boost from 25 mph | EV6StrongSteering | Replayed on recordings, never driven |
+| Hands-off strength, 0.95 from 25 mph | EV6SpeedLimit | Replayed: overshoots slightly more than the wheel sensor steering alone. 0.95 driven above 56 mph only |
 | Steadier stops | EV6SteadyStops | Replayed on recordings, never driven |
-| Speed limit cap | EV6SpeedLimit | Tests only |
 | Star button fix, cruise fix | None, bug fixes | Tests only |
 | Jetlink 0.12.0 | None | Never run on the comma. Reads the model files of 1.0 and of the next release |
 | Updater no longer rebuilds when nothing is new | None | Tests only |
