@@ -21,7 +21,10 @@ The base is upstream's 1.0 release. See `MAINTAINING.md`.
 | Switches that change while driving, not engaged | None | Tests only |
 | Raw steering test | A choice, off at every start | Simulated car and replay only, never driven |
 | Phone link | None | Installed Dec 30 |
-| Star button fix, cruise fix | None, bug fixes | Tests only |
+| Star button (0x448 slot 44, confirmed by pressing it; slot 30 before was wrong) | None, bug fix | Replayed on the recording of two presses |
+| Cruise on/off button disengages openpilot too | None, bug fix | Replayed on the drive that faulted |
+| Star button sets the limit | EV6StarLimit | Tests only, never driven |
+| Cruise echo fix | None, bug fix | Tests only |
 | Jetlink 0.12.0 | None | Never run on the comma. Reads the model files of 1.0 and of the next release |
 | Alerts when Jetlink's big model is ready, lost or driving | None, bug fix | Tests only |
 | Updater no longer rebuilds when nothing is new | None | Tests only |

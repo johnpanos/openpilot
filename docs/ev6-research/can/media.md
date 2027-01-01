@@ -46,7 +46,7 @@ Use of each slot over all 818 segments:
 | 24:2 | 4 | 4 segs / 2 routes | 0 % | each press **toggles 0x60d bit 22** within 0.2-1 s (4 of 4) | **mute** (or another toggle like audio on/off) | med |
 | 34:2 | 15 | 5 segs / routes M, AA | 93 % | parked sessions only | rocker B, direction 1 (volume up/down are likely; volume is perhaps mostly set with the console knob) | low |
 | 38:2 | 7 | 5 segs / routes K-AA | 86 % | parked; one 1.97 s hold (08-0 t=27.65) | rocker B, direction 2, or a separate button | low |
-| 30:2, 32:2, 36:2, bytes 5-7 | 0 | none | | never pressed in these logs | free slots: probably voice, phone, MODE and the custom star button | n/a |
+| 30:2, 32:2, 36:2, bytes 5-7 | 0 | none | | never pressed in these logs | 44:2 is the custom star button (two parked presses, Dec 31). The rest are free: probably voice, phone and MODE | n/a |
 
 Why 26 vs 28 reads as seek rather than volume: 183 against 24 is very lopsided. People turn the volume up and
 down about equally over many drives, but skip tracks forward far more often than back. This is an inference
