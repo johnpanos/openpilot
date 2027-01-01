@@ -127,6 +127,10 @@ class RawTestHost:
       # never valid, so openpilot's own steering ignores it. selfdrived shows alertDebug because it exists
       self.pm.send('lateralManeuverPlan', messaging.new_message('lateralManeuverPlan'))
 
+  @property
+  def has_button(self) -> bool:
+    return self.raw is not None and self.raw.suite is not None
+
   def _take(self, name: str | None) -> None:
     if name is not None and raw_test_rival(self.params) is not None:
       choose(None)

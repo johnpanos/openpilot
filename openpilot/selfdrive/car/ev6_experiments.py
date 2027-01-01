@@ -48,8 +48,11 @@ STEADY_STOPS = Experiment("EV6SteadyStops", "steadier stops",
 LIMIT_START = Experiment("EV6LimitStart", "start at the speed limit",
                          "Engaging starts at the last speed limit the car's camera read, up to half a mile back. It can be faster than you " +
                          "are driving. The screen shows it first. Once engaged it does nothing. Resume keeps your earlier speed. Never driven.")
+STAR_LIMIT = Experiment("EV6StarLimit", "star button sets the limit",
+                        "While engaged, press the star button to set your speed to the last speed limit the car's camera read, up to half a mile " +
+                        "back. It can speed the car up. With no limit seen, nothing changes. The button still bookmarks. Never driven.")
 
-EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS, LIMIT_START)
+EXPERIMENTS = (COMMAND_CAP, TORQUE_FILTER, WHEEL_CORRECTION, HANDS_OFF_STRENGTH, STEADY_STOPS, LIMIT_START, STAR_LIMIT)
 
 
 @dataclass(frozen=True)
@@ -118,14 +121,15 @@ class CardExperiments:
   """Everything card uses, so all of it changes in one step."""
   steering: SteeringExperiments = field(default_factory=SteeringExperiments)
   limit_start: bool = False
+  star_limit: bool = False
 
 
 def read_card(params) -> CardExperiments:
-  return CardExperiments(read_steering(params), enabled(LIMIT_START, params))
+  return CardExperiments(read_steering(params), enabled(LIMIT_START, params), enabled(STAR_LIMIT, params))
 
 
 def card_keys(on: CardExperiments) -> dict[str, bool]:
-  return steering_keys(on.steering) | {LIMIT_START.key: on.limit_start}
+  return steering_keys(on.steering) | {LIMIT_START.key: on.limit_start, STAR_LIMIT.key: on.star_limit}
 
 
 def apply_steering(CI, params) -> SteeringExperiments | None:

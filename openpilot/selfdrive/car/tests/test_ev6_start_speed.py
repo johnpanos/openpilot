@@ -97,13 +97,14 @@ class TestStartSpeed(unittest.TestCase):
 class TestThroughCard(unittest.TestCase):
   """card's own state_update, step by step, with the CAN side replaced."""
 
-  def _drive(self, on: bool, steps):
+  def _drive(self, on: bool | None, steps, star=False, raw=False):
     card = Car.__new__(Car)
     card.CP = car.CarParams(pcmCruise=False)
     card.can_sock, card.is_metric, card.initial_cruise_speed, card.can_rcv_cum_timeout_counter = None, False, 40, 0
     card.RI = SimpleNamespace(update=lambda c: None)
     card.start_speed, card.v_cruise_helper = StartSpeed(), VCruiseHelper(card.CP)
-    card.ev6_switches = None if on is None else SimpleNamespace(active=CardExperiments(limit_start=on))
+    card.ev6_switches = None if on is None else SimpleNamespace(active=CardExperiments(limit_start=on, star_limit=star))
+    card.ev6_raw = SimpleNamespace(has_button=raw)
     card.CC_prev, card.CS_prev = SimpleNamespace(enabled=False), state()
     speeds = []
     with patch('openpilot.selfdrive.car.card.messaging.drain_sock_raw', return_value=[b'']), \
@@ -136,6 +137,32 @@ class TestThroughCard(unittest.TestCase):
     off, other_car = self._drive(False, self._steps()), self._drive(None, self._steps())
     self.assertEqual(off, other_car)
     self.assertEqual(set(off[101:221]), {61.0})      # 38 mph, the speed driven
+
+
+class TestStarButton(TestThroughCard):
+  STAR = ButtonType.altButton2
+
+  def _run(self, limit=45, star=True, raw=False, forget=False, button=None, on=False):
+    button = self.STAR if button is None else button
+    steps = [(False, state(60, limit=limit))] * 5 + [(False, state(60, ButtonType.decelCruise, limit=limit))] + [(True, state(60, limit=limit))] * 20
+    steps += [(True, state(60))] * (4000 if forget else 1)
+    steps += [(True, state(60, button, True)), (True, state(60, button, False))] + [(True, state(60, limit=65))] * 20
+    return self._drive(on, steps, star=star, raw=raw)
+
+  def test_a_press_goes_to_the_limit_and_stays(self):
+    for limit in (25, 45, 65):
+      speeds = self._run(limit)
+      self.assertEqual(speeds[26], 97.0)  # 60 mph, as driven
+      self.assertEqual({round(s * CV.KPH_TO_MPH) for s in speeds[27:]}, {limit})
+
+  def test_nothing_happens_otherwise(self):
+    for kw in ({'star': False}, {'limit': 0}, {'forget': True}, {'raw': True}, {'on': None},
+               {'button': ButtonType.gapAdjustCruise}, {'button': ButtonType.mainCruise}):
+      self.assertEqual(set(self._run(**kw)[10:]), {97.0}, kw)
+
+  def test_not_while_disengaged(self):
+    steps = [(False, state(60, limit=45))] * 5 + [(False, state(60, self.STAR, True, limit=45))] + [(False, state(60, limit=45))] * 5
+    self.assertEqual(set(self._drive(False, steps, star=True)), {float(V_CRUISE_UNSET)})
 
 
 class TestShownBeforeEngaging(unittest.TestCase):

@@ -209,11 +209,22 @@ class Car:
       # Use CarState w/ buttons from the step selfdrived enables on
       self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed, self.start_kph())
 
+    elif self.star_pressed_for_limit(CS):
+      self.v_cruise_helper.set_speed(self.start_speed.kph)
+
     # TODO: mirror the carState.cruiseState struct?
     CS.vCruise = float(self.v_cruise_helper.v_cruise_kph)
     CS.vCruiseCluster = float(self.v_cruise_helper.v_cruise_cluster_kph)
 
     return CS, RD
+
+  def star_pressed_for_limit(self, CS) -> bool:
+    """EV6 experiment: the star button, engaged both now and a step ago, with a limit to go to. A chosen raw test has the button."""
+    if self.ev6_switches is None or not self.ev6_switches.active.star_limit or self.start_speed.kph is None:
+      return False
+    if not (self.sm['carControl'].enabled and self.CC_prev.enabled) or (self.ev6_raw is not None and self.ev6_raw.has_button):
+      return False
+    return any(b.type == ev6_raw_test.START_BUTTON and b.pressed for b in CS.buttonEvents)
 
   def start_kph(self) -> float | None:
     """The EV6 experiment's starting speed. None with it off, on other cars and without a recent limit."""

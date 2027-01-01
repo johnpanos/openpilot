@@ -13,6 +13,7 @@ Settings > experiments. All start off. They can be changed while openpilot is no
 | Hands-off strength | EV6SpeedLimit (name kept from a removed switch) | Strength up to 0.85, 0.95 on the freeway |
 | Steadier stops | EV6SteadyStops | The model's own braking |
 | Start at the speed limit | EV6LimitStart | The usual starting speed |
+| Star button sets the limit | EV6StarLimit | The star button only bookmarks |
 | Raw steering test | None: a choice in memory, off at every start | openpilot's own steering, bit for bit |
 
 The raw test isn't a saved setting on purpose, so a restart can never bring it back. It sends planned steering straight to the car:
@@ -38,6 +39,7 @@ Every pair today:
 | Shake filter + wheel sensor steering | Yes. The correction has its own hand check on the raw sensor |
 | Shake filter + hands-off strength | Yes. The added strength uses the raw sensor and its own hand check |
 | Wheel sensor steering + hands-off strength | Yes, but both close the same gap. In replay the two together overshot a little more at 22-36 mph (0.79 against 0.73 deg) |
+| Star button sets the limit + any | Yes. It acts only on a press. While a raw steering test is chosen, the button belongs to that |
 | Start at the speed limit + any | Yes. It only acts at the moment of engaging |
 | Steadier stops + any | Yes. It only brakes |
 | Raw steering test + any | Yes. All sixteen steering combinations send the same frames in a run, and none is changed, so there is nothing to restore |

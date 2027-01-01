@@ -69,7 +69,7 @@ class TestChoices(OpenpilotTestCase):
       expected = wanted if len(wanted & group) < 2 else wanted - group  # two rivals: neither, as driven. The rest are untouched
       self.assertEqual(self._on(), expected)
       used = steering_keys(read_steering(self.params))
-      self.assertEqual({k for k, on in used.items() if on}, expected - {ev6_experiments.STEADY_STOPS.key, ev6_experiments.LIMIT_START.key})
+      self.assertEqual({k for k, on in used.items() if on}, expected & set(steering_keys(SteeringExperiments())))
       self.assertEqual(ev6_experiments.chosen(self.choice, self.params), 0 if len(wanted & group) != 1 else
                        [e.key for e in self.choice.options].index(*(wanted & group)) + 1)
 
