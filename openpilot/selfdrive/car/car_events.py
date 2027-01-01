@@ -2,6 +2,7 @@ from openpilot.cereal import log
 from opendbc.car.structs import car
 from opendbc.car import DT_CTRL, structs
 from opendbc.car.car_helpers import interfaces
+from opendbc.car.hyundai.ev6_long_profile import is_wind_long
 from opendbc.car.interfaces import MAX_CTRL_SPEED
 from opendbc.car.toyota.values import ToyotaFlags
 
@@ -15,6 +16,7 @@ NetworkLocation = structs.CarParams.NetworkLocation
 
 class CarEvents:
   def __init__(self, CP: structs.CarParams):
+    self.main_button_cancels = is_wind_long(CP)
     self.CP = CP
 
     self.steering_unpressed = 0
@@ -157,6 +159,10 @@ class CarEvents:
       # Disable on rising and falling edge of cancel for both stock and OP long
       # TODO: only check the cancel button with openpilot longitudinal on all brands to match panda safety
       if b.type == ButtonType.cancel and (allow_button_cancel or not self.CP.pcmCruise):
+        events.add(EventName.buttonCancel)
+      # The EV6's panda mode also ends controls on the cruise on/off button. Without this openpilot stayed engaged while the panda
+      # blocked it, and after 1.5 s the car faulted (Dec 31, 2026)
+      elif b.type == ButtonType.mainCruise and self.main_button_cancels:
         events.add(EventName.buttonCancel)
 
     # Handle permanent and temporary steering faults
